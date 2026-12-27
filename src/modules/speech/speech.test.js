@@ -1,0 +1,102 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createTestBot, fakeMessage, fakeMember } from '../../core/testkit.js';
+import { createListener, to16k } from './listener.js';
+import { createVoiceMaker, speakable, arabicNumber } from './say.js';
+import { createStt, wav } from './stt.js';
+import mod, { dropName } from './index.js';
+
+const tick = (ms = 20) => new Promise((r) => { setTimeout(r, ms); });
+const pcm48 = (sec) => Buffer.alloc(Math.round(sec * 192000));
+const rig = (o = {}) => { const log = []; const L = createListener({ gapMs: 40, decoder: () => ({ decode: (p) => p, close() {} }), feed: (u, b) => log.push(['feed', u, b.length]), reset: (u) => log.push(['reset', u]), onCommand: (u, b) => log.push(['cmd', u, b.length / 32000]), ...o }); return { L, log, cmds: () => log.filter((x) => x[0] === 'cmd') }; };
+const talk = (L, u, sec) => { for (let i = 0; i < sec * 50; i++) L.packet(u, pcm48(0.02)); };
+
+test('sound nobody meant for Jarvis is dropped, and only 3 seconds are ever held', async () => {
+  const { L, cmds } = rig(); talk(L, 'a', 8); assert.ok(L.held() <= 32000 * 3.1); await tick(720); assert.equal(cmds().length, 0); assert.equal(L.held(), 0);
+});
+test('wake word, then the command in the same breath', async () => {
+  const { L, cmds } = rig(); talk(L, 'a', 1); L.wake('a', 16000); talk(L, 'a', 2); await tick(80);
+  assert.equal(cmds().length, 1); assert.ok(Math.abs(cmds()[0][2] - 3) < 0.05); L.stop();
+});
+test('"Jarvis?" alone, then the command as the next sentence; other people are not armed', async () => {
+  const { L, cmds } = rig(); talk(L, 'a', 0.8); L.wake('a', 12800); await tick(80); assert.equal(cmds().length, 0);
+  talk(L, 'b', 1); talk(L, 'a', 1.5); await tick(720); assert.deepEqual(cmds().map((x) => x[1]), ['a']); L.stop();
+});
+test('"play a song, Jarvis": name at the end, also when the model answers late', async () => {
+  const { L, cmds } = rig(); talk(L, 'a', 2.5); await tick(80); L.wake('a', 40000); assert.equal(cmds().length, 1); assert.ok(cmds()[0][2] > 2.4); L.stop();
+});
+test('drop() removes everything at once', async () => { const { L, cmds } = rig(); talk(L, 'a', 1); L.wake('a', 16000); L.drop('a'); assert.equal(L.held(), 0); await tick(80); assert.equal(cmds().length, 0); });
+test('48 kHz stereo to 16 kHz mono', () => { const b = Buffer.alloc(24); for (let i = 0; i < 12; i++) b.writeInt16LE(i < 6 ? 600 : -600, i * 2); const o = to16k(b); assert.deepEqual([o.readInt16LE(0), o.readInt16LE(2)], [600, -600]); assert.equal(wav(o).readUInt32LE(40), 4); });
+test('the misheard name is removed', () => { for (const [a, b] of [['جافيز انقل ميشو', 'انقل ميشو'], ['يا جارفيس شغل حاجة', 'شغل حاجه'], ['jarvis move mesho', 'move mesho'], ['انقل ميشو روم 2', 'انقل ميشو روم 2'], ['شغل عمرو دياب', 'شغل عمرو دياب']]) assert.equal(dropName(a), b); });
+test('text for the voice', () => {
+  assert.equal(arabicNumber(25), 'خمسة وعشرين'); assert.equal(arabicNumber(340), 'تلتمية وأربعين');
+  assert.equal(speakable('**تمام** يا Slade 😀 نقلت <@123456789012345678> روم 2 https://x.y', 'ar', { resolve: () => 'Mesho' }), 'تمام يا سليد نقلت ميشو روم اتنين لينك');
+  assert.equal(speakable('😀😀', 'ar'), '');
+});
+
+function maker(config = {}, env = {}, fetchFn = async () => { throw new Error('no network'); }) {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'jv-')); const kv = new Map(); const said = []; let calls = 0;
+  const m = createVoiceMaker({ config: { voice: 'M1', speed: 1, steps: 8, effect: 'none', cache_mb: 1, pronounce: {}, ...config, elevenlabs: { enabled: false, monthly_chars: 0, model: 'eleven_v4', ...config.elevenlabs } }, env, worker: { async tts(o) { said.push(o); return { data: Buffer.alloc(100), rate: 44100, ms: 1 }; } }, log: { warn() {}, debug() {} }, kv: { get: (k) => kv.get(k), set: (k, v) => kv.set(k, v) }, dataDir, lines: [{ id: 'ok_01', text: 'تمام.' }], fetchFn: async (...a) => { calls++; return fetchFn(...a); }, toPcm: async (b) => b });
+  return { m, said, dataDir, calls: () => calls };
+}
+test('Slade voice: prepared line first, then the free voice; ElevenLabs is off by default', async () => {
+  const x = maker({}, { ELEVENLABS_API_KEY: 'k', ELEVENLABS_VOICE_ID: 'abcdefghijkl' });
+  fs.mkdirSync(path.join(x.dataDir, 'speech/slade_lines'), { recursive: true }); fs.writeFileSync(path.join(x.dataDir, 'speech/slade_lines/ok_01.mp3'), 'mp3');
+  assert.equal((await x.m.make('تمام', { profile: 'slade' })).via, 'prepared'); assert.equal((await x.m.make('جملة جديدة', { profile: 'slade' })).via, 'local'); assert.equal((await x.m.make('تمام', { cache: false })).via, 'local'); assert.equal(x.calls(), 0);
+});
+test('ElevenLabs: a line is paid once, and the monthly cap is never passed', async () => {
+  const x = maker({ elevenlabs: { enabled: true, monthly_chars: 12 } }, { ELEVENLABS_API_KEY: 'k', ELEVENLABS_VOICE_ID: 'abcdefghijkl' }, async () => new Response('mp3'));
+  assert.equal((await x.m.make('عشرة حروف', { profile: 'slade' })).via, 'elevenlabs'); assert.equal((await x.m.make('عشرة حروف', { profile: 'slade' })).via, 'elevenlabs'); assert.equal(x.calls(), 1);
+  assert.equal((await x.m.make('سطر تاني خالص', { profile: 'slade' })).via, 'local'); assert.equal(x.calls(), 1);
+});
+test('cloud speech to text needs the key AND the owner\'s switch', async () => {
+  let n = 0; const kv = new Map(); const mk = (config, env) => createStt({ config: { groq_per_day: 1, ...config }, env, worker: { stt: async () => { throw new Error('x'); } }, log: { warn() {} }, kv: { get: (k) => kv.get(k), set: (k, v) => kv.set(k, v) }, fetchFn: async () => { n++; return new Response('{"text":"انقل ميشو"}'); } });
+  await assert.rejects(mk({ stt: 'groq' }, {}).run(Buffer.alloc(10))); await assert.rejects(mk({ stt: 'groq' }, { GROQ_API_KEY: 'k' }).run(Buffer.alloc(10))); await assert.rejects(mk({ stt: 'midad' }, { GROQ_API_KEY: 'k' }).run(Buffer.alloc(10))); assert.equal(n, 0);
+  assert.equal(await mk({ stt: 'midad', stt_fallback: 'groq', cloud_audio: true }, { GROQ_API_KEY: 'k' }).run(Buffer.alloc(10)), 'انقل ميشو'); await assert.rejects(mk({ stt: 'groq', cloud_audio: true }, { GROQ_API_KEY: 'k' }).run(Buffer.alloc(10))); assert.equal(n, 1);
+});
+
+async function bot(features = { wake: true, stt: 'midad', tts: 'supertonic' }) {
+  const w = { features, fed: [], said: [], running: true, async start() { return features; }, feed(k) { w.fed.push(k); return true; }, reset() {}, async stt() { return { text: 'جافيز شغل ام كلثوم' }; }, async tts(o) { w.said.push(o); return { data: Buffer.alloc(400), rate: 44100, ms: 1 }; }, stop() {} };
+  const b = await createTestBot({ modules: [mod], config: { modules: { speech: { worker: w, toPcm: async (x) => x, effect: 'none' } } } }); b.w = w; b.owner.voice.channelId = b.room.id; b.member.voice.channelId = b.room.id; return b;
+}
+test('/listen: asks people, shows the sign, hears only who said yes; "no" stops at once; empty room ends it', async () => {
+  const b = await bot(); const i = await b.slash('listen', { on: true }); assert.match(i.text, /سامع/); assert.ok(b.voice.signs.has('LISTEN'));
+  const { createEncoder } = await import('../../core/opus.js'); const enc = createEncoder(); const p = enc.encode(Buffer.alloc(3840)); enc.close();
+  for (let n = 0; n < 20; n++) b.voice.speak(b.member.id, p); assert.equal(b.w.fed.length, 0);
+  b.consent.set(b.member.id, 'listen', true); for (let n = 0; n < 20; n++) b.voice.speak(b.member.id, p); assert.ok(b.w.fed.length > 0); assert.ok(b.w.fed.every((k) => k.endsWith(b.member.id)));
+  b.consent.set(b.member.id, 'listen', false); const n = b.w.fed.length; for (let k = 0; k < 20; k++) b.voice.speak(b.member.id, p); assert.equal(b.w.fed.length, n);
+  for (const m of [b.owner, b.member]) { const old = { channelId: b.room.id, guild: b.guild, id: m.id }; m.voice.channelId = null; await b.event('voiceStateUpdate', old, { id: m.id, guild: b.guild, channelId: null, member: m }); }
+  assert.ok(!b.voice.signs.has('LISTEN')); assert.equal(b.voice.current(b.guild.id), null); await b.stop();
+});
+test('/listen does not start without the visible sign or without the models', async () => {
+  const b = await bot(); b.voice.failSign = true; await b.slash('listen', { on: true }); assert.equal(b.voice.current(b.guild.id), null); await b.stop();
+  const c = await bot({ wake: false, stt: null, tts: null }); await c.slash('listen', { on: true }); assert.equal(c.voice.current(c.guild.id), null); await c.stop();
+});
+test('/say: only the owner gets the Slade voice; it speaks and leaves', async () => {
+  const b = await bot(); const no = await b.slash('say', { text: 'أهلا', voice: 'slade' }, b.member); assert.match(no.text, /لصاحبه/); assert.equal(b.w.said.length, 0);
+  const run = b.slash('say', { text: 'أهلا يا جماعة' }, b.member); await tick(); const h = b.voice.calls.find((c) => c[0] === 'play')[2]; assert.equal(h.kind, 'tts'); h.finish(); await run; assert.equal(b.w.said[0].voice, 'M1'); assert.equal(b.voice.current(b.guild.id), null); await b.stop();
+});
+test('/readaloud: only people who asked, only in the same room', async () => {
+  const b = await bot(); await b.voice.join(b.room, 'x'); const say = (by) => b.event('messageCreate', fakeMessage(b.channel, { content: 'مساء الخير' }, by)); await b.slash('readaloud', { _sub: 'channel', channel: b.channel });
+  await say(b.member); assert.equal(b.w.said.length, 0); await b.slash('readaloud', { _sub: 'me', on: true }, b.member);
+  const p = say(b.member); await tick(); b.voice.calls.findLast((c) => c[0] === 'play')[2].finish(); await p; assert.match(b.w.said[0].text, /ميشو بيقول/);
+  b.member.voice.channelId = null; await say(b.member); assert.equal(b.w.said.length, 1);
+  await mod.forget(b.member.id, b.ctx); b.member.voice.channelId = b.room.id; await say(b.member); assert.equal(b.w.said.length, 1);
+  const x = await b.slash('readaloud', { _sub: 'channel' }, fakeMember(b.guild, { name: 'n' })); assert.ok(x.text); await b.stop();
+});
+
+test('listener: a name said right after a short pause is not cut; an answer needs no name after arm()', async () => {
+  const { createListener } = await import('./listener.js');
+  const fed = [], resets = [], got = []; const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const L = createListener({ gapMs: 40, graceMs: 80, feed: (_u, b) => fed.push(b.length), reset: () => resets.push(1), onCommand: (_u, pcm) => got.push(pcm.length), decoder: () => ({ decode: () => Buffer.alloc(3840), close() {} }) });
+  const say = (n) => { for (let i = 0; i < n; i++) L.packet('u', Buffer.alloc(3)); };
+  say(20); await wait(70); say(40); await wait(20);             // the pause is longer than the gap, shorter than gap + grace
+  assert.equal(resets.length, 0, 'the second sentence goes on in the same stream');
+  L.wake('u', 8000 + 20 * 320 + 3200); await wait(160);
+  assert.equal(got.length, 1); assert.ok(resets.length >= 1);
+  say(20); await wait(200); assert.equal(got.length, 1, 'no name: dropped');
+  L.arm('u', 500); say(20); await wait(200); assert.equal(got.length, 2, 'armed: taken'); L.stop();
+});

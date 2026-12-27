@@ -1,0 +1,61 @@
+# Jarvis والخصوصية
+
+**التسجيل**
+- Jarvis مبيسجلش صوت حد غير لما الشخص نفسه يدوس «موافق». اللي قال لأ أو مردّش، صوته بيترمي ومبيتحفظش.
+- لما التسجيل يشتغل، اسمه بيبقى فيه `[REC]` وبينزل رسالة في شات الروم.
+- بيتحفظ: ملف صوت لكل واحد وافق، اسمه، ورقم حسابه، وأوقات دخوله وخروجه. كمان أسماء ومعرّفات اللي كانوا في الروم وحالة موافقتهم.
+
+**الأوامر الصوتية (لو متشغلة)**
+- محتاجة موافقة منفصلة. الصوت مبيتحفظش خالص. ممكن يتسجل نص الأمر اللي اتقال لـ Jarvis بس.
+- على السيرفر الصغير: السيرفر بيستنى كلمة «جارفيس» بس. بعد ما يسمعها، صوت الأمر ده لوحده (8 ثواني بالكتير، من نفس الشخص) بيتبعت لشركة Groq تحوله لكلام مكتوب. قبل كلمة «جارفيس» مفيش أي صوت بيتبعت. ممكن الكلمة تتسمع غلط، وساعتها الجملة دي هي اللي بتتبعت. اللي بيحصل عند Groq بيخضع لسياسة الخصوصية بتاعتهم.
+
+**الرسايل والسيرفر**
+- Jarvis بيقرا الرسايل عشان الحماية والألعاب والتيكتات.
+- بيحفظ حاجات زي النقط والمستويات والتحذيرات. الرسايل اللي اتمسحت أو اتعدلت ممكن تنزل في روم للإدارة، ومحادثة التيكت ممكن تتحفظ للإدارة.
+- لو صاحب السيرفر شغّل خدمة خارجية (زي الترجمة)، النص اللي بتطلب ترجمته بيتبعت للخدمة دي.
+
+**صفحة الأغاني (لو متشغلة)**
+- بتحفظ رقم حسابك، والسيرفر، وموافقتك على الشروط، والأغاني اللي حفظتها، وكوكي للدخول. بتستخدم YouTube، وتفاصيلها في صفحة الخصوصية جوه الموقع.
+
+**فين ولمدة قد إيه**
+- على سيرفر مأجر على الإنترنت بيديره صاحب السيرفر.
+- التسجيلات بتتمسح من السيرفر بعد 14 يوم. صاحب السيرفر ممكن يكون نزّل نسخة على جهازه، ودي مش بتتمسح لوحدها.
+- النسخ الاحتياطية لقاعدة البيانات بتفضل 14 نسخة ليلية.
+
+**حقك**
+- `/consent` تشوف أو تغيّر موافقتك في أي وقت.
+- `/forgetme` يمسح البيانات اللي البوت حافظها عنك على السيرفر.
+- النسخ اللي على جهاز صاحب السيرفر والنسخ الاحتياطية مش بيوصلها الأمر ده: ابعتله وهو يمسحها بإيده.
+- استخدام التسجيل أو نشره بره الشلة محتاج موافقتك.
+
+---
+
+# Jarvis and your privacy
+
+**Recording**
+- Jarvis records your voice only after you press "Yes" yourself. If you say no or do not answer, your audio is dropped and never saved.
+- While recording, its name shows `[REC]` and it posts a message in the voice channel chat.
+- Saved: one audio file per person who agreed, names, account IDs and join/leave times, including who was in the room and their consent answer.
+
+**Voice commands (if switched on)**
+- Need their own consent. Audio is never saved. Only the text of a command addressed to Jarvis may be logged.
+- On the small server: the server only waits for the word "Jarvis". After hearing it, the sound of that one command (at most 8 seconds, from that person) is sent to Groq to be turned into text. Nothing is sent before the word. The word can be heard by mistake, and then that sentence is sent. What Groq does with it is covered by Groq's own privacy policy.
+
+**Messages and server features**
+- Jarvis reads messages for moderation, games and tickets.
+- It stores things like points, levels and warnings. Deleted or edited messages may be posted in a staff channel, and ticket conversations may be kept for staff.
+- If the owner turns on an outside service (such as translation), the text you ask to translate is sent to it.
+
+**Music web page (if switched on)**
+- Stores your account ID, the server, your acceptance of its terms, saved songs and a login cookie. It uses YouTube; details are on the page's own privacy page.
+
+**Where and how long**
+- On a rented internet server run by the server owner.
+- Recordings are deleted from the server after 14 days. The owner may have downloaded a copy to their PC; that copy is not deleted automatically.
+- Nightly database backups: the last 14 are kept.
+
+**Your choices**
+- `/consent`: see or change your answer at any time.
+- `/forgetme`: deletes what the bot holds about you on the server.
+- It cannot reach copies on the owner's PC or old backups: ask the owner and they delete them by hand.
+- Using or publishing a recording outside the group needs your agreement.

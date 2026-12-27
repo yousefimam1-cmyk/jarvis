@@ -1,0 +1,20 @@
+{
+  "_about": "People who are called by several names. If a member of the server has one of the names, Jarvis also understands the others. \"heard\" = what speech to text writes by mistake: used for spoken commands only.",
+  "Slade": { "names": "Slade, سليد, سلايد, sleed, slaid, سلييد, the slade wilson, sladewilsontv, slaadewilson", "heard": "slayed, sled, slate, سلاد, اسليد" },
+  "Mesho": { "names": "Mesho, ميشو, Misho, ميشوو, meesho, ميشوا", "heard": "ميشه, ميشوه, مي شو, michaud" },
+  "Mezor": { "names": "Mezor, ميزور, mizor, mezoor, ميزورر", "heard": "ميزوار, ميذور, ميزو, my zor, mazor, مزور" },
+  "Fadi": { "names": "Fadi, فادي, Fady, Bob, بوب, faddy", "heard": "بابا, فاضي, بوبي, بب, body, bop, papa" },
+  "Wakeel": { "names": "Wakeel, وكيل, wakil, wekeel, الوكيل", "heard": "وكييل, و كيل, واكيل, wakeal" },
+  "A5O": { "names": "A5O, أخو, اخو, Akho, a5oo, A50, a 5 o, اخوو, el a5o, الاخو", "heard": "اخوه, a50, echo, اكو" },
+  "Ahmed": { "names": "Ahmed, أحمد, ahmad, a7med, a7mad", "heard": "احمت, احمدد" },
+  "_rooms": {
+    "General": "general, جنرال, الجنرال, جينيرال, العام, العامه, el general",
+    "Lobby": "lobby, لوبي, اللوبي",
+    "Chill": "chill, chilling, تشيل, شيل روم, القعده",
+    "Music": "music, المزيكا, ميوزك",
+    "Stream": "stream, live, الستريم, ستريم, اللايف",
+    "AFK": "afk, ايه اف كيه, افك, النايمين",
+    "Duo": "duo, ديو, دويو",
+    "Gaming": "gaming, جيمنج, الجيمنج"
+  }
+}

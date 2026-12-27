@@ -1,0 +1,67 @@
+// One person's sound -> "was I called?" -> the command. Sound lives in memory only while that person talks, and is dropped at once if nobody called Jarvis.
+import { createDecoder } from '../../core/opus.js';
+
+/** 48 kHz stereo s16le -> 16 kHz mono s16le */
+export function to16k(b) {
+  const n = Math.floor(b.length / 12); const o = Buffer.allocUnsafe(n * 2);
+  for (let i = 0; i < n; i++) { const p = i * 12; const s = b.readInt16LE(p) + b.readInt16LE(p + 2) + b.readInt16LE(p + 4) + b.readInt16LE(p + 6) + b.readInt16LE(p + 8) + b.readInt16LE(p + 10); o.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(s / 6))), i * 2); }
+  return o;
+}
+const SEC = 32000;                                                     // bytes per second at 16 kHz
+
+/**
+ * opts: gapMs (silence that ends a sentence), maxMs, armedMs (after "Jarvis?" alone), feed(user, pcm), reset(user), onWake(user), onCommand(user, pcm, {afterWake})
+ */
+export function createListener({ gapMs = 700, maxMs = 12_000, armedMs = 7000, graceMs = 600, maxUsers = 12, feed, reset, onWake, onCommand, onTalk, decoder = createDecoder, now = Date.now }) {
+  const people = new Map(); let heard = { bytes: 0, peak: 0 };
+  function get(user) {
+    let p = people.get(user);
+    if (!p) { if (people.size >= maxUsers) return null; p = { dec: decoder(), parts: [], bytes: 0, base: 0, wakeAt: -1, armed: 0, pend: [], pendBytes: 0, timer: null }; people.set(user, p); }
+    return p;
+  }
+  const flush = (user, p) => { if (p.pendBytes) { feed(user, Buffer.concat(p.pend)); p.pend = []; p.pendBytes = 0; } };
+  function packet(user, opus) {
+    const p = get(user); if (!p || !opus?.length) return;
+    let pcm; try { pcm = to16k(p.dec.decode(opus)); } catch { return; }
+    if (p.closed) return;
+    // talking again before the last sentence was let go: it goes on. (Dropping it here would cut the start of "Jarvis".)
+    if (p.waiting) { p.waiting = false; clearTimeout(p.grace); p.pad = (p.pad ?? 0) + SEC * 0.5; } // the silence that end() added
+    let e = 0; for (let i = 0; i + 1 < pcm.length; i += 16) e += pcm.readInt16LE(i) ** 2;
+    const loud = Math.sqrt(e / Math.max(1, pcm.length / 16)); heard.bytes += pcm.length; heard.peak = Math.max(heard.peak, Math.round(loud));
+    p.loud = loud > 500 ? Math.min(8, (p.loud ?? 0) + 1) : Math.max(0, (p.loud ?? 0) - 1); if (p.loud >= 4) onTalk?.(user);
+    p.parts.push(pcm); p.bytes += pcm.length; p.pend.push(pcm); p.pendBytes += pcm.length;
+    if (p.pendBytes >= SEC * 0.16) flush(user, p);
+    // nobody called: keep only the last 3 seconds
+    if (p.wakeAt < 0 && !(p.armed > now())) while (p.bytes > SEC * 3 && p.parts.length > 1) { const n = p.parts.shift().length; p.bytes -= n; p.base += n; }
+    clearTimeout(p.timer); p.timer = setTimeout(() => end(user), gapMs); p.timer.unref?.();
+    if (p.bytes >= SEC * maxMs / 1000) end(user);
+  }
+  /** Called when the wake word model heard "Jarvis" in this person's sound. */
+  function wake(user, atSamples) {
+    const p = people.get(user); if (!p) return;
+    if (p.wakeAt < 0) { p.wakeAt = Number.isFinite(atSamples) ? Math.min(p.base + p.bytes, Math.max(0, atSamples * 2 - (p.pad ?? 0))) : p.base + p.bytes; onWake?.(user); }
+    if (p.waiting) finish(user, p);
+  }
+  function end(user) {
+    const p = people.get(user); if (!p) return;
+    clearTimeout(p.timer); p.pend.push(Buffer.alloc(SEC * 0.5)); p.pendBytes += SEC * 0.5; flush(user, p);   // silence pushes the last word through the wake model
+    if (p.wakeAt >= 0 || p.armed > now()) { finish(user, p); return; }
+    p.waiting = true;                                                  // the model may still answer for the last word
+    clearTimeout(p.grace); p.grace = setTimeout(() => { if (p.waiting) finish(user, p); }, graceMs); p.grace.unref?.();
+  }
+  function finish(user, p) {
+    const all = Buffer.concat(p.parts); const at = p.wakeAt < 0 ? -1 : Math.max(0, p.wakeAt - p.base); const armed = p.armed > now();
+    p.parts = []; p.bytes = 0; p.base = 0; p.pad = 0; p.wakeAt = -1; p.waiting = false; p.armed = 0; clearTimeout(p.grace); reset?.(user);
+    if (p.teach) { if (all.length >= SEC * 0.25 && all.length <= SEC * 2.6) p.teach(all); return; } // /teach: these are examples of the name
+    if (at < 0 && !armed) return;                                      // not for Jarvis: gone
+    const tail = all.length - at;                                      // sound after the name was heard; the model hears it a little late
+    const after = at < 0 ? all : all.subarray(Math.max(0, at - (at % 2) - SEC));     // one second before: the name is removed from the text later
+    if (at >= 0 && tail < SEC * 0.5) {
+      if (all.length < SEC * 1.7) { p.armed = now() + armedMs; return; }      // only "Jarvis?": the next sentence is the command
+      onCommand(user, all, { afterWake: false }); return;              // "... ya Jarvis" at the end
+    }
+    onCommand(user, after, { afterWake: at >= 0 });
+  }
+  function drop(user) { const p = people.get(user); if (!p) return; p.closed = true; clearTimeout(p.timer); clearTimeout(p.grace); p.parts = []; p.pend = []; people.delete(user); reset?.(user); try { p.dec.close(); } catch { /* already closed */ } }
+  return { teach: (user, fn) => { const p = get(user); if (p) p.teach = fn; return Boolean(p); }, heard: () => { const h = { seconds: Math.round(heard.bytes / SEC), peak: heard.peak }; heard = { bytes: 0, peak: 0 }; return h; }, packet, wake, drop, stop: () => { for (const u of [...people.keys()]) drop(u); }, arm: (user, ms = armedMs) => { const p = get(user); if (p) p.armed = now() + ms; }, size: () => people.size, held: () => [...people.values()].reduce((a, p) => a + p.bytes, 0) };
+}

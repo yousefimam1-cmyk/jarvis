@@ -1,0 +1,17 @@
+{
+  "owner_ids": [],
+  "mod_role_ids": [],
+  "guild_ids": [],
+  "language": "ar",
+  "log_level": "info",
+  "data_dir": "data",
+  "modules": {
+    "recorder": {
+      "enabled": true,
+      "allow_user_ids": [],
+      "auto": { "enabled": false, "owner_id": "", "channel_id": "" },
+      "max_gb": 10,
+      "keep_days": 14
+    }
+  }
+}

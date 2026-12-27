@@ -1,0 +1,12 @@
+**/node_modules
+**/.env
+**/.env.*
+!**/.env.example
+data
+**/*.db*
+**/*.log
+.git
+docs
+test
+deploy/pc
+**/.venv

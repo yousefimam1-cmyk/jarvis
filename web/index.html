@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#16120e">
+<meta name="color-scheme" content="dark">
+<title>Jarvis</title>
+<link rel="icon" href="icon.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="app.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<svg hidden>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="M5 4l11 8-11 8zM17 4h3v16h-3z"/></symbol>
+<symbol id="i-prev" viewBox="0 0 24 24"><path d="M19 4L8 12l11 8zM4 4h3v16H4z"/></symbol>
+<symbol id="i-stop" viewBox="0 0 24 24"><path d="M5 5h14v14H5z"/></symbol>
+<symbol id="i-loop" viewBox="0 0 24 24"><path d="M4 11V9a3 3 0 013-3h9V3l5 4.500-5 4.500V9H7v2zM20 13v2a3 3 0 01-3 3H8v3l-5-4.500L8 12v3h9v-2z"/></symbol>
+<symbol id="i-mix" viewBox="0 0 24 24"><path d="M3 6h4l8 10h2v-3l5 4.500-5 4.500v-3h-3L6 9H3zM3 16h3l2-2.500 2 2.500-2 3H3zM17 2l5 4.500L17 11V8h-2l-2 2.500L11 8l3-3h3z"/></symbol>
+<symbol id="i-add" viewBox="0 0 24 24"><path d="M10.500 4h3v6.500H20v3h-6.500V20h-3v-6.500H4v-3h6.500z"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 4l6 6 6-6 2 2-6 6 6 6-2 2-6-6-6 6-2-2 6-6-6-6z"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M12 4l8 8h-5v8H9v-8H4z"/></symbol>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-5-6 5z"/></symbol>
+<symbol id="i-out" viewBox="0 0 24 24"><path d="M13 3h8v8l-3-3-7 7-2-2 7-7zM4 6h6v3H6v9h9v-4h3v7H3V6z"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><path d="M3 6h9V4h4v2h5v3h-5v2h-4V9H3zM3 15h4v-2h4v2h10v3H11v2H7v-2H3z"/></symbol>
+</svg>
+<header>
+<b class="logo">Jarvis</b>
+<div class="seg" role="group" aria-label="الصوت يطلع فين">
+<button id="m-call" aria-pressed="true">في الروم</button><button id="m-here" aria-pressed="false">هنا</button>
+</div>
+<button id="gear" class="ic" aria-label="الإعدادات" aria-pressed="false"><svg><use href="#i-gear"/></svg></button>
+</header>
+<p id="say" role="status"></p>
+<main id="app" hidden>
+<section id="now" aria-label="شغال دلوقتي">
+<div id="slot"></div>
+<div id="info">
+<h1 id="title"></h1>
+<p id="sub"></p>
+<div id="time"><span id="pos"></span><input id="seek" type="range" min="0" max="1" value="0" step="1" aria-label="مكان الأغنية"><span id="dur"></span></div>
+<div id="btns">
+<button class="ic" id="b-prev" aria-label="اللي قبلها"><svg><use href="#i-prev"/></svg></button>
+<button class="ic big" id="b-play" aria-label="شغل أو وقف"><svg><use id="u-play" href="#i-play"/></svg></button>
+<button class="ic" id="b-next" aria-label="اللي بعدها"><svg><use href="#i-next"/></svg></button>
+<button class="ic" id="b-stop" aria-label="اقفل"><svg><use href="#i-stop"/></svg></button>
+<button class="ic" id="b-loop" aria-label="تكرار"><svg><use href="#i-loop"/></svg><small id="loop1"></small></button>
+<button class="ic" id="b-mix" aria-label="لخبط الدور"><svg><use href="#i-mix"/></svg></button>
+</div>
+<label id="volrow">الصوت <input id="vol" type="range" min="0" max="100" step="5" value="100"></label>
+<a id="ytm" class="link" target="_blank" rel="noopener" hidden>افتح في YouTube Music</a>
+</div>
+</section>
+<section id="list">
+<nav id="tabs"></nav>
+<form id="find"><input id="q" type="search" maxlength="200" autocomplete="off" enterkeyhint="search" dir="auto"><button class="go">دور</button></form>
+<div id="chips"></div>
+<div id="rows" tabindex="-1"><ol id="ol"></ol></div>
+<footer id="src" hidden><a href="https://www.youtube.com/" target="_blank" rel="noopener"><img src="yt.png" width="168" height="60" alt="Developed with YouTube" loading="lazy"></a><span><a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">شروط YouTube</a> · <a href="/privacy">الخصوصية</a></span></footer>
+</section>
+</main>
+<section id="card" hidden></section>
+</body>
+</html>

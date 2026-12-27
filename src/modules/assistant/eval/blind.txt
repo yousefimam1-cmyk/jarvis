@@ -1,0 +1,145 @@
+# Third batch: written after version 1, scored once (59 of 102 orders right, 3 of 42 chat lines misread), then used to improve the lexicon.
+en | slap on some old school Eminem | music.play query=old school Eminem
+en | I'm in the mood for Coldplay | music.play query=Coldplay
+en | can we hear that one by Billie Eilish | music.play
+en | kill the song | music.stop
+en | nah not this one, next | music.skip
+en | let's hear the previous track again | music.previous
+en | my ears are bleeding, lower it | music.volume change=-15
+en | set the music at 45 | music.volume percent=45
+en | which track is playing right now | music.now
+en | what's coming after this song | music.queue
+en | play this on repeat | music.loop mode=track
+en | scramble the order of the queue | music.shuffle
+en | make it sound slowed | music.filter name=slowed
+en | shove Wakeel into room 3 | rooms.move user=wakeel channel=r3
+en | can you bring Ahmed over here | rooms.bring users=ahmed
+en | take me to valorant | rooms.move user=slade channel=valo
+en | gather everybody in room 2 | rooms.all channel=r2
+en | sort us into four teams | rooms.split teams=4
+en | cap the room at 6 | vc.limit count=6
+en | don't let people in my room | vc.lock locked=true
+en | make Fadi stop talking | assistant.mute user=fadi
+en | Mezor can speak again | assistant.unmute user=mezor
+en | get this conversation on tape | recorder.start
+en | we're done recording | recorder.stop
+en | save the last play as a clip | alerts.clip
+en | ping me in 25 minutes to take the pizza out | util.remind when=25m text=take the pizza out
+en | start a timer, 3 minutes | util.timer minutes=3
+en | who has the most coins here | game.rich
+en | how's my league rank looking | game.lol
+en | anybody want to play rocket league | community.lfg game=Rocket League
+en | boot Hamdi | mod.kick user=hamdi
+en | wipe the last 15 messages | mod.purge count=15
+eg | ولعها بأغنية لمحمد رمضان | music.play
+eg | سمعني حاجة من بتوع حماقي | music.play query=Mohamed Hamaki
+eg | عايزك تشغل كايروكي | music.play query=Cairokee
+eg | هات أغنية تانية | music.skip
+eg | الأغنية دي قديمة، عديها | music.skip
+eg | كتم صوت المزيكا | music.pause
+eg | صوت المزيكا مغطي علينا وطيه | music.volume change=-15
+eg | زود الصوت عشرة | music.volume change=10
+eg | بتاعة مين الأغنية دي | music.now
+eg | إيه اللي جاي بعد كده في القايمة | music.queue
+eg | سيب الأغنية دي تتكرر | music.loop mode=track
+eg | خلي وكيل يروح روم 3 | rooms.move user=wakeel channel=r3
+eg | طير ميشو على روم 1 | rooms.move user=mesho channel=r1
+eg | هاتلي فادي وميزور | rooms.bring users=fadi,mezor
+eg | نزلونا كلنا روم 2 | rooms.all channel=r2
+eg | اقسمونا أربع فرق | rooms.split teams=4
+eg | كل واحد يرجع مكانه | rooms.back
+eg | قفل الروم عليا أنا وميشو | vc.lock locked=true
+eg | خلي العدد أربعة في الروم | vc.limit count=4
+eg | وكيل صدعنا اكتمه | assistant.mute user=wakeel
+eg | رجع صوت ميشو | assistant.unmute user=mesho
+eg | شغل الريكورد يا جارفيس | recorder.start
+eg | خلصنا تسجيل | recorder.stop
+eg | اقطع الحتة دي كليب | alerts.clip
+eg | ابقى فكرني بعد تلت ساعة أرد على العميل | util.remind when=20m text=ارد علي العميل
+eg | عدلي خمس دقايق | util.timer minutes=5
+eg | محتارين نلعب إيه | game.pick
+eg | هو مين أكتر واحد معاه فلوس | game.rich
+eg | وصلت لليفل كام | level.rank
+eg | ناقصنا تلاتة على فالورانت | community.lfg game=Valorant slots=3
+eg | نعمل تصويت بيتزا ولا برجر | community.poll options=بيتزا \| برجر
+eg | مشي حمدي من السيرفر | mod.kick user=hamdi
+eg | نضف آخر 30 رسالة | mod.purge count=30
+fr | sama3na 7aga le wegz | music.play query=Wegz
+fr | 3adeeha | music.skip
+fr | el sot 3aly awy watih | music.volume change=-15
+fr | esm el oghneya eh | music.now
+fr | waddy ahmed el room el tanya | rooms.move user=ahmed channel=r2
+fr | lem el shabab hena | rooms.bring
+fr | 2oful el room | vc.lock locked=true
+fr | sakket fadi shwaya | assistant.mute user=fadi
+fr | ebda2 tasgeel | recorder.start
+fr | 5od clip | alerts.clip
+fr | nabehny kaman nos sa3a 3ashan el stream | util.remind when=30m text=el stream
+fr | na2esna wa7ed le league | community.lfg game=League of Legends slots=1
+mix | حط Kendrick Lamar | music.play query=Kendrick Lamar
+mix | عايز أسمع Starboy بتاعة The Weeknd | music.play
+mix | next song يا باشا | music.skip
+mix | اعمل mute للأغنية | music.pause
+mix | ارمي Mesho في الـ AFK | rooms.move user=mesho channel=afk
+mix | split الناس لتلات teams | rooms.split teams=3
+mix | start recording يا جارفيس لو سمحت | recorder.start
+mix | خد clip من اللي حصل ده | alerts.clip
+mix | اعملي reminder بعد 10 minutes أشرب مية | util.remind when=10m text=اشرب ميه
+mix | مين down لـ TFT | community.lfg game=TFT
+mix | ادي Wakeel warning عشان spam | mod.warn user=wakeel reason=spam
+stt | جارفس شغل عمرو ديابب | music.play query=Amr Diab
+stt | جار فيس وقف المزيكا | music.pause
+stt | جارفيس سكب الاغنيا | music.skip
+stt | جارفيس تيرن داون ذا فوليوم | music.volume change=-15
+stt | جارفيس بلاي دريك | music.play query=Drake
+stt | انكل ميشو روم اتنين | rooms.move user=mesho channel=r2
+stt | حات فادي عندي | rooms.bring users=fadi
+stt | ودي ميزور اوضت تلاته | rooms.move user=mezor channel=r3
+stt | جارفيس برينج ميشو هير | rooms.bring users=mesho
+stt | اعمل فرئين | rooms.split teams=2
+stt | سجل المقالمة | recorder.start
+stt | فقرني بعد ساعه اكلم بابا | util.remind when=1h text=اكلم بابا
+stt | اكتب ميوت لوكيل | assistant.mute user=wakeel
+stt | علم اللقطا دي | alerts.clip
+chat | that play was clean | none
+chat | we should play more often | none
+chat | the bass in this place is crazy | none
+chat | he left the room angry | none
+chat | my timer app is broken | none
+chat | don't kick me please | none
+chat | how do you know him | none
+chat | I need coins in tft | none
+chat | bring your headset next time | none
+chat | that's what I said | none
+chat | record sales this year | none
+chat | the poll was rigged | none
+chat | stop laughing | none
+chat | lower elo is hell | none
+chat | turn left here | none
+chat | I banned zed every game | none
+chat | الأوضة عندي مكركبة | none
+chat | شغلني معاك في الشركة | none
+chat | هات فلوسك | none
+chat | الصوت عندي بايظ | none
+chat | وقف يا ابني | none
+chat | ارفع راسك | none
+chat | انا سجلت جول امبارح | none
+chat | ميشو بيطرد الناس من البيت | none
+chat | كمل يا معلم انا سامعك | none
+chat | اخر ماتش كان صعب | none
+chat | نقل عفش | none
+chat | اديني فرصة | none
+chat | اقفل بقك | none
+chat | مين قال كده | none
+chat | خلصت الاكل | none
+chat | حط ملح | none
+chat | غير الموضوع | none
+chat | عدي من هنا | none
+chat | روح لدكتور | none
+chat | علم ابنك | none
+chat | احفظ لسانك | none
+chat | قسمنا البيتزا | none
+chat | el match 7elw awy | none
+chat | mesho nayem | none
+chat | ana 3amel diet | none
+chat | hat el charger | none

@@ -1,0 +1,60 @@
+# Used through jarvisctl; the values come from /opt/jarvis/compose.env
+name: jarvis
+services:
+  bot:
+    image: jarvis:${JARVIS_TAG:-dev}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: ${JARVIS_PROFILE:-lite}
+    container_name: jarvis
+    user: "${JARVIS_UID:-1000}:${JARVIS_GID:-1000}"
+    env_file:
+      - ${JARVIS_ENV_FILE:-../.env}
+    environment:
+      JARVIS_PROFILE: ${JARVIS_PROFILE:-lite}
+      HOME: /tmp
+      HF_HOME: /app/data/models
+      XDG_CACHE_HOME: /app/data/cache
+    volumes:
+      - ${JARVIS_DATA:-../data}:/app/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: ${JARVIS_MEM:-768m}
+    cpu_shares: 4096
+    pids_limit: 512
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "node", "/app/deploy/docker/healthcheck.mjs"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+  # Optional HTTPS for the web player, OFF unless turned on with: sudo jarvisctl tunnel on
+  # It only connects outwards (no inbound port) and shares the bot's localhost.
+  tunnel:
+    profiles: [tunnel]
+    image: cloudflare/cloudflared:2026.12.2
+    network_mode: "service:bot"
+    command: tunnel --no-autoupdate run
+    env_file:
+      - path: ${JARVIS_TUNNEL_ENV:-../tunnel.env}
+        required: false
+    depends_on: [bot]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }

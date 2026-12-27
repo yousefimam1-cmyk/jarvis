@@ -1,0 +1,201 @@
+# Second batch, tune only (written after the first version of the lexicon, to find weak spots). Never counted in the reported numbers.
+en | crank the music up | music.volume change=15
+en | could we get some Kendrick going | music.play query=Kendrick Lamar
+en | play that new Drake song | music.play
+en | jarvis spin some 21 savage | music.play query=21 Savage
+en | this song is trash, next | music.skip
+en | can you skip ahead to the next track | music.skip
+en | stop playing music | music.pause
+en | mute the music | music.pause
+en | bring the volume down to 20 | music.volume percent=20
+en | half volume | music.volume percent=50
+en | what's the name of this song | music.now
+en | who's the artist | music.now
+en | remove the third song from the queue | music.remove position=3
+en | wipe the queue | music.clear
+en | put mesho in my room | none
+en | send mesho and fadi to valorant | rooms.group users=mesho,fadi channel=valo
+en | could you please move Wakeel over to room 2 | rooms.move user=wakeel channel=r2
+en | bring mesho and mezor here | rooms.bring users=mesho,mezor
+en | everyone to room 2 | rooms.all channel=r2
+en | shuffle us into 2 teams | rooms.split teams=2
+en | let's do random teams | rooms.split teams=2
+en | give Mesho ownership of the room | vc.owner user=mesho
+en | nobody else gets in, lock it | vc.lock locked=true
+en | unmute everyone | ask
+en | begin recording please | recorder.start
+en | end the recording | recorder.stop
+en | is this call being recorded | recorder.status
+en | yo clip it | alerts.clip
+en | set an alarm for 20 minutes | util.timer minutes=20
+en | wake me up in 30 minutes | util.remind
+en | remind me in an hour that I have a meeting | util.remind when=1h text=i have a meeting
+en | what's the server ip for minecraft | util.mcstatus
+en | anyone down for some tft | community.lfg game=TFT
+en | need one more for league | community.lfg game=League of Legends slots=1
+en | throw Hamdi out of the server | mod.kick user=hamdi
+en | time out Wakeel for 5 minutes | mod.timeout user=wakeel minutes=5
+en | purge 50 messages | mod.purge count=50
+en | how do I say thank you in arabic | util.translate text=thank you
+en | show Mesho's level | level.rank user=mesho
+en | what's Fadi's balance | game.balance user=fadi
+en | link my riot account OompaLoompa1#EUW | game.link riot_id=oompaloompa1#euw
+en | play https://youtu.be/dQw4w9WgXcQ | music.play query=https://youtu.be/dQw4w9WgXcQ
+en | start a match night with 2 teams | rooms.matchnight teams=2
+en | set the minecraft server to play.lamma.com:25565 | admin.mcserver host=play.lamma.com port=25565
+en | play quran radio | music.play
+eg | شغلنا حاجة هادية كده | music.play
+eg | عايزين نسمع شاكوش | music.play query=Hassan Shakosh
+eg | هاتلنا أغنية لأم كلثوم | music.play query=Umm Kulthum
+eg | حطلي أغنية البخت لويجز | music.play query=البخت Wegz
+eg | ضيف دريك في الكيو | music.play query=Drake
+eg | وقفها | music.pause
+eg | شغلها تاني | music.resume
+eg | مش عاجباني، اللي بعدها | music.skip
+eg | غير الأغنية دي بقى | music.skip
+eg | الصوت واطي علّيه | music.volume change=15
+eg | خلي الصوت على تلاتين | music.volume percent=30
+eg | وطي الصوت عشان بتكلم | music.volume change=-15
+eg | هدي الصوت شوية | music.volume change=-15
+eg | نزل الصوت لعشرين | music.volume percent=20
+eg | مين اللي بيغني | music.now
+eg | عيد الأغنية دي تاني | music.loop
+eg | ابعت ميشو أوضة 3 | rooms.move user=mesho channel=r3
+eg | خد فادي روم 1 | rooms.move user=fadi channel=r1
+eg | طلع وكيل روم 2 | rooms.move user=wakeel channel=r2
+eg | هات ميشو وفادي وميزور هنا | rooms.bring users=mesho,fadi,mezor
+eg | جيبلي وكيل | rooms.bring users=wakeel
+eg | نادي على ميشو | none
+eg | قسمنا على تيمين يا باشا | rooms.split teams=2
+eg | عايزين فريقين عشوائي | rooms.split teams=2
+eg | رجّعنا مكاننا | rooms.back
+eg | اقفل الروم محدش يدخل | vc.lock locked=true
+eg | خلي وكيل يسكت | assistant.mute user=wakeel
+eg | سكتلي بوب ده | assistant.mute user=fadi
+eg | شيل الميوت من على وكيل | assistant.unmute user=wakeel
+eg | اسكت كلهم | ask
+eg | سجللنا الكول ده | recorder.start
+eg | اقفل التسجيل | recorder.stop
+eg | انت بتسجل دلوقتي؟ | recorder.status
+eg | اعمل كليب للحتة دي | alerts.clip
+eg | فكرني بعد نص ساعة إني أكلم الدكتور | util.remind when=30m text=اكلم الدكتور
+eg | صحيني بعد ساعة | util.remind
+eg | تايمر ربع ساعة | util.timer minutes=15
+eg | ناقصنا واحد لليج | community.lfg game=League of Legends slots=1
+eg | حد عايز يلعب ماينكرافت | community.lfg game=Minecraft
+eg | ادي فادي خمسين كوين | game.give user=fadi amount=50
+eg | معايا فلوس كام | game.balance
+eg | ليفل ميشو كام | level.rank user=mesho
+eg | طلع وكيل بره السيرفر | mod.kick user=wakeel
+eg | فك الباند عن حمدي | ~mod.unban
+eg | امسح 50 رسالة | mod.purge count=50
+eg | اعمل باك اب للسيرفر | admin.backup
+eg | لما اقول ابو حميد يبقى قصدي أحمد | admin.alias nickname=ابو حميد user=ahmed
+eg | شغل راديو القرآن | music.play
+eg | ضيف لعبة ريبو | game.add
+eg | أنا لايف على تيك توك | alerts.live_start platform=tiktok
+fr | sha8alna ay 7aga | music.play
+fr | wa2af el oghneya di | music.pause
+fr | waty shwaya | music.volume change=-15
+fr | 2lib el oghneya | music.skip
+fr | wadeeny room 2 | rooms.move user=slade channel=r2
+fr | geeb wakeel hena | rooms.bring users=wakeel
+fr | 2asemna fare2en | rooms.split teams=2
+fr | e3mel mute le wakeel | assistant.mute user=wakeel
+fr | meen 3ayez yel3ab tft | community.lfg game=TFT
+fr | fakarny ba3d sa3a a2fel el forn | util.remind when=1h text=a2fel el forn
+fr | sagel el call | recorder.start
+stt | جارفيس بلاي وي جيز | music.play
+stt | وطي السوت | music.volume change=-15
+stt | سجل المكالما | recorder.start
+stt | جارفيس ريكورد | recorder.start
+stt | نقل ميشو روم اتنين | rooms.move user=mesho channel=r2
+stt | جارفيس انقل ميزو روم واحد | rooms.move user=mezor channel=r1
+stt | تايمر عشر دقايء | util.timer minutes=10
+stt | باند حمدي | mod.ban user=hamdi
+stt | باند حمد | ask
+chat | drake is overrated | none
+chat | play it safe | none
+chat | play your role and stop crying | none
+chat | next time we win | none
+chat | I'm gonna record a reel tomorrow | none
+chat | he stopped the recording by mistake | none
+chat | we need two more kills | none
+chat | who took my diamonds | none
+chat | the server was down yesterday | none
+chat | bring it on | none
+chat | kick off is at nine | none
+chat | get out of here | none
+chat | get here fast | none
+chat | mute | none
+chat | clip his wings | none
+chat | I love this song | none
+chat | make it stop | none
+chat | how many people were there | none
+chat | show him what you got | none
+chat | give me the ball | none
+chat | give me your number | none
+chat | pick me up later | none
+chat | is it over | none
+chat | team one won | none
+chat | what a game | none
+chat | what level is the boss | none
+chat | call me later | none
+chat | add me on discord | none
+chat | open your eyes | none
+chat | close the window | none
+chat | delete that photo | none
+chat | put it on the table | none
+chat | lower your voice | none
+chat | speak up | none
+chat | find someone else | none
+chat | it's my birthday today | none
+chat | what's up | none
+chat | I'll be back | none
+chat | everyone back off | none
+chat | خلص الاكل وتعالى | none
+chat | هات الريموت | none
+chat | شغل التكييف | none
+chat | شغل مخك | none
+chat | شغل العربيه | none
+chat | اطفي النور | none
+chat | افتح الشباك | none
+chat | اقفل الباب | none
+chat | امسح السبوره | none
+chat | شيل ايدك | none
+chat | حط ده هنا | none
+chat | خد بالك | none
+chat | روح نام | none
+chat | قول الحمد لله | none
+chat | مين جاب الجول | none
+chat | مين معاه شاحن | none
+chat | انا عايز اكل | none
+chat | عايز انام | none
+chat | دور على المفتاح | none
+chat | غير هدومك | none
+chat | كمل اكلك | none
+chat | رجع الكوره | none
+chat | انت فين | none
+chat | ليفل البوص صعب | none
+chat | عندي صداع | none
+chat | عندي فكره | none
+chat | الجو حر | none
+chat | ايه الاخبار | none
+chat | هنلعب بكره | none
+chat | اللي بعده يا عم | none
+chat | بطل عياط | none
+chat | بطل هزار | none
+chat | اسمع كلامي | none
+chat | خليك معايا | none
+chat | سيبني في حالي | none
+chat | ارفع ايدك | none
+chat | نزل العربيه | none
+chat | علي فين | none
+chat | علي نزل من البيت | none
+chat | احمد جاي | none
+chat | مين جاي معايا السوق | none
+chat | ميشو مين | none
+chat | hat mayya | none
+chat | sha8al el takyeef | none
+chat | e2fel el bab | none
+chat | fein el akl | none

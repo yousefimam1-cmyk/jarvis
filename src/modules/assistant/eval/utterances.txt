@@ -1,0 +1,501 @@
+# lang | sentence | expected action and arguments. "~name" = the intent is enough (details go to the LLM). "ask" = must ask. "none" = must do nothing.
+# Written before the lexicon. eval.js splits it by a hash: 60% tune, 40% held-out (never tuned on).
+en | Jarvis, throw on some Travis Scott | music.play query=Travis Scott
+en | hey jarvis can you play God's Plan by Drake | music.play query=god's plan by Drake
+en | jarvis play blinding lights | music.play query=blinding lights
+en | I wanna hear Wegz | music.play query=Wegz
+en | queue up Marwan Pablo after this one | music.play query=Marwan Pablo
+en | could you play something by The Weeknd please | music.play query=The Weeknd
+en | jarvis stop the music for a second | music.pause
+en | pause it | music.pause
+en | unpause | music.resume
+en | keep playing | music.resume
+en | next song please | music.skip
+en | skip this one it sucks | music.skip
+en | go back to the last song | music.previous
+en | turn it up a bit | music.volume change=15
+en | lower the music | music.volume change=-15
+en | volume 35 percent | music.volume percent=35
+en | make it louder | music.volume change=15
+en | it's too loud, turn it down | music.volume change=-15
+en | what song is this | music.now
+en | who sings this | music.now
+en | show me what's up next | music.queue
+en | shuffle the playlist | music.shuffle
+en | loop this track | music.loop mode=track
+en | stop looping | music.loop mode=off
+en | put the whole queue on repeat | music.loop mode=queue
+en | turn the music off and leave | music.leave
+en | bass boost it | music.filter name=bass
+en | nightcore mode | music.filter name=nightcore
+en | remove the filter | music.filter name=none
+en | delete song number 4 from the queue | music.remove position=4
+en | clear the queue | music.clear
+en | what radio stations do you have | music.stations
+en | save this queue as chill vibes | music.playlist_save name=chill vibes
+en | play my playlist called gym | music.playlist_play name=gym
+en | list my playlists | music.playlist_list
+en | jump to 2:15 | music.seek time=2:15
+en | Jarvis send Mezor to room 3 | rooms.move user=mezor channel=r3
+en | drag Fadi into general | rooms.move user=fadi channel=gen
+en | throw Bob in the valorant room | rooms.move user=fadi channel=valo
+en | toss Mesho into room one | rooms.move user=mesho channel=r1
+en | move me to league | rooms.move user=slade channel=lol
+en | put Mesho and Ahmed in room 2 | rooms.group users=mesho,ahmed channel=r2
+en | move everybody to room 1 | rooms.all channel=r1
+en | get everyone in here | rooms.bring
+en | bring Wakeel to me | rooms.bring users=wakeel
+en | pull Slade here | rooms.bring users=slade
+en | make two random teams | rooms.split teams=2
+en | split us up into 3 squads | rooms.split teams=3
+en | send each team to their room | rooms.teams
+en | everyone back to where they were | rooms.back
+en | swap room 1 and room 3 | rooms.swap a=r1 b=r3
+en | start the match night | rooms.matchnight
+en | the match is over | rooms.endmatch
+en | lock the room | vc.lock locked=true
+en | open my room back up | vc.lock locked=false
+en | rename my room to sweaty lobby | vc.rename name=sweaty lobby
+en | limit my room to 5 people | vc.limit count=5
+en | let Ahmed into my room | vc.invite user=ahmed
+en | shut Wakeel up | assistant.mute user=wakeel
+en | server mute mezor | assistant.mute user=mezor
+en | take the mute off Mezor | assistant.unmute user=mezor
+en | start recording | recorder.start
+en | record the call please | recorder.start
+en | stop the recording | recorder.stop
+en | are we being recorded | recorder.status
+en | is the recording still going | recorder.status
+en | clip that jarvis | alerts.clip
+en | save that moment | alerts.clip
+en | mark this moment | alerts.clip
+en | is anyone live right now | alerts.status
+en | remind me in 15 minutes to check the oven | util.remind when=15m text=check the oven
+en | in ten mins remind me to drink water | util.remind when=10m text=drink water
+en | remind me about the stream in half an hour | util.remind when=30m text=the stream
+en | set a 5 minute timer | util.timer minutes=5
+en | timer for an hour and a half | util.timer minutes=90
+en | what are my reminders | util.reminders
+en | cancel reminder 2 | util.unremind number=2
+en | what should we play tonight | game.pick
+en | pick a game for us | game.pick
+en | give us a trivia question | game.trivia
+en | what's my tft rank | game.tft
+en | what rank am I in league | game.lol
+en | how did my last league game go | game.lastmatch
+en | claim my daily | game.daily
+en | how many coins do I have | game.balance
+en | give Mesho 50 coins | game.give user=mesho amount=50
+en | who's the richest | game.rich
+en | what level am I | level.rank
+en | show the leaderboard | level.top
+en | is the minecraft server up | util.mcstatus
+en | when is the next event | event.list
+en | make an event tomorrow at 9 pm for minecraft | ~event.create
+en | my birthday is on the 5th of May | ~community.birthday
+en | looking for 3 more for valorant | community.lfg game=Valorant slots=3
+en | poll: league or valorant | community.poll options=League of Legends \| Valorant
+en | remember this quote: mesho never dies | community.remember quote=mesho never dies
+en | give me a random quote | community.quote
+en | open a ticket | ticket.open
+en | close this ticket | ticket.close
+en | kick Wakeel | mod.kick user=wakeel
+en | ban Hamdi from the server | mod.ban user=hamdi
+en | give Ahmed a 10 minute timeout | mod.timeout user=ahmed minutes=10
+en | delete the last 20 messages | mod.purge count=20
+en | warn Wakeel for spamming | mod.warn user=wakeel reason=spamming
+en | lock this channel down | mod.lockdown locked=true
+en | set slow mode to 10 seconds | mod.slowmode seconds=10
+en | start a giveaway for a nitro for 60 minutes | giveaway.start prize=nitro minutes=60
+en | play a random sound | soundboard.random
+en | what sounds do we have | soundboard.list
+en | speak English to me | util.language lang=en
+en | translate good morning to arabic | util.translate text=good morning
+en | how many people are in the server | util.server
+en | put on a youtube video for us to watch together | ~watch.start
+en | send me the music website link | webplayer.link
+en | play something good for the boys next | music.play
+eg | يا جارفيس شغّل لنا ويجز | music.play query=Wegz
+eg | عايز أسمع مروان بابلو | music.play query=Marwan Pablo
+eg | حطلنا أغنية تملي معاك لعمرو دياب | music.play query=تملي معاك Amr Diab
+eg | جارفيس شغلي حاجة لترافيس سكوت | music.play query=Travis Scott
+eg | نفسي أسمع دريك | music.play query=Drake
+eg | شغل بلاي بوي كارتي | music.play query=Playboi Carti
+eg | حط بلاي بوي كارتي بعد دي | music.play query=Playboi Carti
+eg | سمّعنا حاجة لكايروكي | music.play query=Cairokee
+eg | وقّف الأغنية ثانية | music.pause
+eg | وقف المزيكا شوية يا جارفيس | music.pause
+eg | كمّل | music.resume
+eg | رجّع المزيكا تاني | music.resume
+eg | عدّي الأغنية دي | music.skip
+eg | سكيب | music.skip
+eg | اقلب اللي بعدها | music.skip
+eg | الأغنية دي وحشة غيرها | music.skip
+eg | رجّع الأغنية اللي فاتت | music.previous
+eg | وطّي الصوت | music.volume change=-15
+eg | وطي المزيكا شوية مش سامعين بعض | music.volume change=-15
+eg | علّي شوية | music.volume change=15
+eg | علّي الصوت على الآخر | music.volume percent=100
+eg | خلي الصوت خمسين | music.volume percent=50
+eg | الصوت عالي أوي وطيه | music.volume change=-15
+eg | مين بيغني دي | music.now
+eg | إيه اللي شغال دلوقتي | music.now
+eg | اسم الأغنية دي إيه | music.now
+eg | وريني القايمة | music.queue
+eg | لخبط الأغاني | music.shuffle
+eg | كرر الأغنية دي | music.loop mode=track
+eg | بطل تكرار | music.loop mode=off
+eg | اقفل الأغاني خالص | music.stop
+eg | اطفي المزيكا | music.stop
+eg | شيل الأغنية رقم تلاتة من القايمة | music.remove position=3
+eg | فضّي القايمة | music.clear
+eg | زوّد البيز | music.filter name=bass
+eg | شيل الفلتر | music.filter name=none
+eg | إيه محطات الراديو اللي عندك | music.stations
+eg | احفظ القايمة دي باسم سهرة | music.playlist_save name=سهره
+eg | شغل بلايليست سهرة | music.playlist_play name=سهره
+eg | هات فادي عندي | rooms.bring users=fadi
+eg | هاتلي ميشو هنا | rooms.bring users=mesho
+eg | هات الشباب كلهم هنا | rooms.bring
+eg | لمّ الناس كلها عندي | rooms.bring
+eg | ارمي وكيل في روم 2 | rooms.move user=wakeel channel=r2
+eg | ودّي ميزور أوضة تلاتة | rooms.move user=mezor channel=r3
+eg | ابعت بوب للروم الأولى | rooms.move user=fadi channel=r1
+eg | انقل أحمد على فالورانت | rooms.move user=ahmed channel=valo
+eg | ودّيني روم 2 | rooms.move user=slade channel=r2
+eg | انقل ميشو ووكيل روم 3 | rooms.group users=mesho,wakeel channel=r3
+eg | ودي الناس كلها روم 1 | rooms.all channel=r1
+eg | حط أخو في روم 1 | rooms.move user=a5o channel=r1
+eg | اعمل فريقين | rooms.split teams=2
+eg | قسّمنا تلات فرق | rooms.split teams=3
+eg | وزعنا على فريقين عشوائي | rooms.split teams=2
+eg | ودي كل تيم الروم بتاعته | rooms.teams
+eg | رجّع الناس مكانها | rooms.back
+eg | بدّل روم 1 بروم 2 | rooms.swap a=r1 b=r2
+eg | يلا نبدأ ليلة الماتش | rooms.matchnight
+eg | الماتش خلص | rooms.endmatch
+eg | اقفل الأوضة علينا | vc.lock locked=true
+eg | افتح الروم تاني | vc.lock locked=false
+eg | سمّي الروم قهوة المعلمين | vc.rename name=قهوه المعلمين
+eg | خلي الروم خمس أفراد بس | vc.limit count=5
+eg | دخّل أحمد الروم بتاعي | vc.invite user=ahmed
+eg | اكتم وكيل | assistant.mute user=wakeel
+eg | سكّت ميشو شوية | assistant.mute user=mesho
+eg | اعمل ميوت لميزور | assistant.mute user=mezor
+eg | فك الميوت عن ميزور | assistant.unmute user=mezor
+eg | خلي ميشو يتكلم تاني | assistant.unmute user=mesho
+eg | سجّل المكالمة | recorder.start
+eg | ابدأ التسجيل | recorder.start
+eg | وقّف تسجيل | recorder.stop
+eg | خلاص بطل تسجيل | recorder.stop
+eg | هو احنا بنتسجل | recorder.status
+eg | التسجيل شغال ولا لأ | recorder.status
+eg | علّم على اللقطة دي | alerts.clip
+eg | احفظ الحتة دي للمونتاج | alerts.clip
+eg | خد كليب | alerts.clip
+eg | مين فاتح لايف | alerts.status
+eg | فكّرني بعد ربع ساعة أشيل الأكل من النار | util.remind when=15m text=اشيل الاكل من النار
+eg | فكّرني أكلم أمي كمان ساعتين | util.remind when=2h text=اكلم امي
+eg | كمان عشر دقايق فكرني أصلي | util.remind when=10m text=اصلي
+eg | نبهني بعد نص ساعة عشان الستريم | util.remind when=30m text=الستريم
+eg | حط تايمر عشر دقايق | util.timer minutes=10
+eg | احسب ربع ساعة | util.timer minutes=15
+eg | إيه التذكيرات اللي عندي | util.reminders
+eg | امسح التذكير رقم 2 | util.unremind number=2
+eg | نلعب إيه يا جارفيس | game.pick
+eg | اختارلنا لعبة | game.pick
+eg | اسألنا سؤال | game.trivia
+eg | رانكي كام في الليج | game.lol
+eg | رانكي إيه في تي إف تي | game.tft
+eg | آخر ماتش ليج عملت فيه إيه | game.lastmatch
+eg | هات المكافأة اليومية | game.daily
+eg | معايا كام كوين | game.balance
+eg | ادي ميشو ميت عملة | game.give user=mesho amount=100
+eg | مين أغنى واحد | game.rich
+eg | أنا ليفل كام | level.rank
+eg | مين الأول في الترتيب | level.top
+eg | سيرفر ماينكرافت شغال | util.mcstatus
+eg | عندنا مواعيد إيه | event.list
+eg | اعمل ميعاد لعب بكرة الساعة تسعة | ~event.create
+eg | عيد ميلادي 5 مايو | community.birthday day=5 month=5
+eg | محتاجين اتنين لفالورانت | community.lfg game=Valorant slots=2
+eg | مين يلعب ليج | community.lfg game=League of Legends
+eg | اعمل تصويت فيفا ولا روكيت ليج | community.poll options=EA FC \| Rocket League
+eg | عندي اقتراح نعمل بطولة | community.suggest text=نعمل بطوله
+eg | قولنا ذكرى | community.quote
+eg | افتح تيكت | ticket.open
+eg | اقفل التيكت | ticket.close
+eg | اطرد وكيل | mod.kick user=wakeel
+eg | ادي حمدي باند | mod.ban user=hamdi
+eg | ادي أحمد تايم أوت خمس دقايق | mod.timeout user=ahmed minutes=5
+eg | امسح آخر عشر رسايل | mod.purge count=10
+eg | ادي وكيل إنذار عشان بيشتم | mod.warn user=wakeel reason=بيشتم
+eg | اقفل الشات ده | mod.lockdown locked=true
+eg | شغّل السلو مود 10 ثواني | mod.slowmode seconds=10
+eg | اعمل جيف أواي على نيترو ساعة | giveaway.start prize=نيترو minutes=60
+eg | شغل صوت الضحكة | soundboard.play name=الضحكه
+eg | شغل أي صوت عشوائي | soundboard.random
+eg | إيه الأصوات اللي عندك | soundboard.list
+eg | كلمني عربي | util.language lang=ar
+eg | ترجم صباح الخير للإنجليزي | util.translate text=صباح الخير
+eg | معلومات السيرفر | util.server
+eg | كام واحد في السيرفر | util.server
+eg | افتحلنا يوتيوب نتفرج سوا | ~watch.start
+eg | ابعتلي لينك موقع المزيكا | webplayer.link
+eg | مين الأوسمة بتاعتي | community.badges
+fr | sha8al wegz | music.play query=Wegz
+fr | jarvis sha3'al amr diab | music.play query=Amr Diab
+fr | shaghalna 7aga le drake | music.play query=Drake
+fr | 3ayez asma3 cairokee | music.play query=Cairokee
+fr | 7ot travis scott | music.play query=Travis Scott
+fr | wa2af el mazika | music.pause
+fr | wa22af el oghneya shwaya | music.pause
+fr | kamel el mazika | music.resume
+fr | skip el oghneya di | music.skip
+fr | 3addy el oghneya | music.skip
+fr | hat elly ba3daha | music.skip
+fr | waty el sot | music.volume change=-15
+fr | watty el soot shwaya | music.volume change=-15
+fr | 3aly el sot | music.volume change=15
+fr | 3alli el mazika | music.volume change=15
+fr | khali el sot 40 | music.volume percent=40
+fr | eh el oghneya di | music.now
+fr | meen beyghanny da | music.now
+fr | karar el oghneya di | music.loop mode=track
+fr | e2fel el mazika | music.stop
+fr | hat mesho 3andi | rooms.bring users=mesho
+fr | hatly fadi hena | rooms.bring users=fadi
+fr | hat el nas kolaha hena | rooms.bring
+fr | wady wakeel room 3 | rooms.move user=wakeel channel=r3
+fr | en2el mezor le room 1 | rooms.move user=mezor channel=r1
+fr | ermy bob fe room 2 | rooms.move user=fadi channel=r2
+fr | eb3at ahmed oda 1 | rooms.move user=ahmed channel=r1
+fr | wadi el kol room 2 | rooms.all channel=r2
+fr | e3mel fere2ten | rooms.split teams=2
+fr | 2asemna 3 fera2 | rooms.split teams=3
+fr | raga3 el nas makanha | rooms.back
+fr | e2fel el room | vc.lock locked=true
+fr | efta7 el room | vc.lock locked=false
+fr | sakket wakeel | assistant.mute user=wakeel
+fr | eskat ya mesho | none
+fr | sheel el mute men mesho | assistant.unmute user=mesho
+fr | saggel el mokalma | recorder.start
+fr | wa2af el tasgeel | recorder.stop
+fr | 3allem el la2ta | alerts.clip
+fr | meen fate7 live | alerts.status
+fr | fakarny ba3d rob3 sa3a akalem mama | util.remind when=15m text=akalem mama
+fr | fakkarni kaman 10 de2ay2 ashrab maya | util.remind when=10m text=ashrab maya
+fr | e3mel timer 5 da2aye2 | util.timer minutes=5
+fr | nel3ab eh el naharda | game.pick
+fr | es2alna so2al | game.trivia
+fr | ana level kam | level.rank
+fr | ma3aya kam coin | game.balance
+fr | meen yel3ab valorant | community.lfg game=Valorant
+fr | etrod wakeel | mod.kick user=wakeel
+fr | emsa7 akher 10 rasayel | mod.purge count=10
+fr | kalemny 3araby | util.language lang=ar
+fr | wareeny el queue | music.queue
+fr | rank i kam fel tft | game.tft
+fr | server minecraft shaghal | util.mcstatus
+fr | la5bat el aghany | music.shuffle
+mix | jarvis شغل playboi carti | music.play query=Playboi Carti
+mix | play عمرو دياب | music.play query=Amr Diab
+mix | يا جارفيس play blinding lights | music.play query=blinding lights
+mix | شغل Sicko Mode لترافيس سكوت | music.play query=sicko mode Travis Scott
+mix | add ويجز to the queue | music.play query=Wegz
+mix | skip الأغنية دي please | music.skip
+mix | الـ next يا جارفيس | music.skip
+mix | وطي الـ volume | music.volume change=-15
+mix | خلي الـ volume سبعين | music.volume percent=70
+mix | وريني الـ queue | music.queue
+mix | اعمل loop للأغنية | music.loop mode=track
+mix | اعمل shuffle | music.shuffle
+mix | شغل nightcore | music.filter name=nightcore
+mix | move ميشو لروم 2 | rooms.move user=mesho channel=r2
+mix | ودي Fadi على الـ general | rooms.move user=fadi channel=gen
+mix | هات Mezor here | rooms.bring users=mezor
+mix | bring كل الناس here | rooms.bring
+mix | اعمل 2 teams | rooms.split teams=2
+mix | قسمنا two teams | rooms.split teams=2
+mix | اعمل mute لوكيل | assistant.mute user=wakeel
+mix | unmute وكيل | assistant.unmute user=wakeel
+mix | اعمل record للكول | recorder.start
+mix | stop التسجيل | recorder.stop
+mix | clip اللقطة دي | alerts.clip
+mix | اعمل clip بسرعة | alerts.clip
+mix | remind me كمان ساعة أفتح الستريم | util.remind when=1h text=افتح الستريم
+mix | set timer ربع ساعة | util.timer minutes=15
+mix | الـ rank بتاعي في TFT | game.tft
+mix | رانكي في league إيه | game.lol
+mix | مين online في valorant | none
+mix | lock الروم | vc.lock locked=true
+mix | اعمل limit للروم 4 | vc.limit count=4
+mix | اعمل poll valorant ولا league | community.poll options=Valorant \| League of Legends
+mix | ادي mesho عشرين coins | game.give user=mesho amount=20
+mix | اعمل kick لوكيل | mod.kick user=wakeel
+mix | ban حمدي | mod.ban user=hamdi
+mix | ادي Ahmed timeout عشر دقايق | mod.timeout user=ahmed minutes=10
+mix | افتح ticket | ticket.open
+mix | start الماتش نايت | rooms.matchnight
+mix | محتاجين 2 players لـ minecraft | community.lfg game=Minecraft slots=2
+stt | جرفيس شغل دريك | music.play query=Drake
+stt | چارفيس وقف المزيكه | music.pause
+stt | javis skip the song | music.skip
+stt | service play drake | music.play query=Drake
+stt | جافيس وطى الصوط | music.volume change=-15
+stt | جارفس علي الصوتت | music.volume change=15
+stt | جارفيز كمل المزيكة | music.resume
+stt | جارفيس بلاي ترافس سكوت | music.play query=Travis Scott
+stt | جارفيس شغل بليبوي كارتي | music.play query=Playboi Carti
+stt | شغل مروان بابلوا | music.play query=Marwan Pablo
+stt | شغل ويقز | music.play query=Wegz
+stt | جارفيس سكيب ذا سونج | music.skip
+stt | جارفيس نكست | music.skip
+stt | ستوب ذا ميوزك | music.pause
+stt | فوليوم اب | music.volume change=15
+stt | فوليوم داون | music.volume change=-15
+stt | جارفيس موف ميشو تو روم تو | rooms.move user=mesho channel=r2
+stt | هات بابا عندي | rooms.bring users=fadi
+stt | انقل ميشوو روم ٣ | rooms.move user=mesho channel=r3
+stt | هات ميزوار عندي | rooms.bring users=mezor
+stt | انقل فاضي روم 2 | rooms.move user=fadi channel=r2
+stt | ارمى وكيل فى روم ٢ | rooms.move user=wakeel channel=r2
+stt | ودى مشو اوضه واحد | ask
+stt | انقل كل الناس لرووم 1 | rooms.all channel=r1
+stt | اعمل فرقتين | rooms.split teams=2
+stt | قسمنه فريقين | rooms.split teams=2
+stt | رجع كل واحد مكانو | rooms.back
+stt | سجل المكالمه دى | recorder.start
+stt | ستارت ريكوردينج | recorder.start
+stt | وقف التسجييل | recorder.stop
+stt | علم اللقته دي | alerts.clip
+stt | كليب ذات | alerts.clip
+stt | فكرنى بعد ربع ساعه اكلم ماما | util.remind when=15m text=اكلم ماما
+stt | فكرني بعد عشرة دقائق اقوم | util.remind when=10m text=اقوم
+stt | تايمر خمسه دقايق | util.timer minutes=5
+stt | نلعب ايه انهارده | game.pick
+stt | اقفل الاوضة | vc.lock locked=true
+stt | اسكت وكييل | assistant.mute user=wakeel
+stt | ميوت ميزور | assistant.mute user=mezor
+stt | انميوت ميزور | assistant.unmute user=mezor
+stt | مين فاتح لايڤ | alerts.status
+stt | jarvis move me show to room two | ask
+stt | jarvis turn the volume dawn | music.volume change=-15
+stt | jarvis pose the music | music.pause
+stt | jarvis shuffel the queue | music.shuffle
+stt | jarvis stop recording | recorder.stop
+stt | ايه الاغنيه ديه | music.now
+stt | شغللل ويجززز | music.play query=Wegz
+stt | وقففف المزيكاااا | music.pause
+stt | سيرفر ماين كرافت شغال | util.mcstatus
+stt | مين يلعب ليج اوف ليجندز | community.lfg game=League of Legends
+stt | اطرض وكيل | ask
+stt | رانكي كام في التي اف تي | game.tft
+stt | هات اللي بعديها | music.skip
+stt | عدى الاغنيه | music.skip
+stt | كيك وكيل | mod.kick user=wakeel
+chat | bro that gank was insane | none
+chat | I'm gonna play league tonight with the boys | none
+chat | play with me tomorrow | none
+chat | gg wp everyone | none
+chat | you should stop feeding | none
+chat | he got banned from the server yesterday | none
+chat | the music in this game is great | none
+chat | my rank dropped again | none
+chat | can we talk about the match later | none
+chat | who are you | none
+chat | thank you jarvis | none
+chat | good morning everyone | none
+chat | I need to move to a new apartment | none
+chat | that clip was so funny | none
+chat | the volume of trades is huge | none
+chat | I muted him ages ago | none
+chat | skip school with me | none
+chat | next week I have an exam | none
+chat | what do you think about Drake | none
+chat | don't play any music | none
+chat | the timer ran out and we lost | none
+chat | I kicked the ball so hard | none
+chat | lock in guys, last round | none
+chat | he is recording a video for youtube | none
+chat | how was your day | none
+chat | back to work | none
+chat | stop it | none
+chat | push mid please | none
+chat | the last song was better | none
+chat | I hit level 30 in league | none
+chat | remember when mesho fell off the map | none
+chat | open the door please | none
+chat | everyone is asleep | none
+chat | give me a break | none
+chat | he's live every friday | none
+chat | bring snacks tomorrow | none
+chat | انا عندي شغل كتير النهارده | none
+chat | شغل كتير النهارده والله | none
+chat | الشغل متعب اوي | none
+chat | عامل ايه يا جارفيس | none
+chat | شكرا يا جارفيس | none
+chat | صباح الخير يا شباب | none
+chat | الاغنيه دي حلوه اوي | none
+chat | انا وقفت المزيكا من بدري | none
+chat | ميشو وقف العربيه تحت البيت | none
+chat | وكيل اتطرد من الشغل | none
+chat | متوقفش الاغنيه دي | none
+chat | هات من الاخر يا عم | none
+chat | حط الاكل في التلاجه | none
+chat | حط رجلك على الارض | none
+chat | افتح الباب لاخوك | none
+chat | اقفل النور وانت خارج | none
+chat | ارمي الزباله | none
+chat | ودي العيال المدرسه | none
+chat | هات عيش وانت جاي | none
+chat | سجل في الكورس قبل بكره | none
+chat | الماتش كان نار امبارح | none
+chat | مين كسب الماتش | none
+chat | احنا خسرنا عشان وكيل | none
+chat | انا رايح انام | none
+chat | علي كلمني امبارح | none
+chat | علي صوته حلو | none
+chat | صوتك واطي مش سامعك | none
+chat | فكرني بيه لما كنا صغيرين | none
+chat | فاكر لما ميشو وقع من الماب | none
+chat | اسكت بقى يا عم | none
+chat | عدي عليا بكره | none
+chat | كمل الحكايه | none
+chat | رجعلي الفلوس | none
+chat | مبحبش ويجز | none
+chat | ايه رايك في دريك | none
+chat | الرانك بتاع ميشو نزل | none
+chat | نقلت بيتي الجديد | none
+chat | انا بلعب ليج من سنين | none
+chat | بلاش تطرد حد | none
+chat | لو طردت وكيل هزعل | none
+chat | هو قال اطرد وكيل | none
+chat | ميشو قالي امسح الشات | none
+chat | مين فيكم صاحي | none
+chat | الساعه كام | none
+chat | بكره عندي امتحان | none
+chat | السيرفر ده جامد | none
+chat | احنا فريقين ضد بعض | none
+chat | الروم دي زحمه | none
+chat | يلا بينا نلعب | none
+chat | غيرت اسمي امبارح | none
+chat | استني دقيقه | none
+chat | خمس دقايق وجاي | none
+chat | انا في روم 2 | none
+chat | ميشو عندي في البيت | none
+chat | el gaw 7ar awy | none
+chat | ana gay kaman shwaya | none
+chat | 3andi sho8l keteer | none
+chat | mesho rakam wa7ed | none
+chat | enta fen ya 3am | none
+chat | wallahi el game di gamda | none
+chat | mat3mlsh keda | none
+chat | el sho8l mot3eb | none
+chat | ya rab nekسب | none
+chat | الـ gank ده كان أسطوري | none
+chat | الـ lobby مليان | none
+chat | انا AFK خمس دقايق | none
+chat | الستريم النهارده كان تحفه | none
+chat | push to talk بتاعي مش شغال | none
+chat | خد بالك من ال jungle | none

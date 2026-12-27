@@ -1,0 +1,73 @@
+{
+  "_about": "Gamer vocabulary: group -> canonical English term -> spellings people and speech to text produce. The group \"games\" is used for {game}; all groups are used for the glossary and for spelling fixes.",
+  "games": {
+    "League of Legends": "league, lol, league of legends, leauge, ليج, الليج, ليج اوف ليجندز, ليج اوف ليجند, ليق, لول",
+    "TFT": "tft, teamfight tactics, teamfight, تي اف تي, التي اف تي, تيم فايت, تيم فايت تاكتكس, تفت",
+    "Minecraft": "minecraft, mine craft, mc, ماينكرافت, ماين كرافت, ماينكرفت, مين كرافت, ماين, مايكرافت",
+    "EA FC": "fc, ea fc, fifa, eafc, fc 26, fc 27, fc26, fc27, فيفا, اف سي, اي ايه اف سي, fefa",
+    "Valorant": "valorant, valo, val, فالورانت, فلورانت, ڤالورانت, فالو, فالورنت, فالوراند, فلورنت, valrorant, valornt",
+    "Roblox": "roblox, روبلوكس, روبلكس, ربلوكس, roblux",
+    "Rocket League": "rocket league, rocket, روكيت ليج, روكت ليج, روكيت, rl",
+    "Counter-Strike 2": "cs, cs2, csgo, cs go, counter strike, counter, كاونتر, كونتر, كاونتر سترايك, سي اس, سي اس جو",
+    "Fortnite": "fortnite, fort nite, فورت نايت, فورتنايت, فورتنيت",
+    "PUBG": "pubg, pubg mobile, ببجي, بابجي, بوبجي, bubgy",
+    "Call of Duty": "call of duty, cod, warzone, war zone, كول اوف ديوتي, كود, وورزون, وار زون",
+    "GTA": "gta, gta v, gta 5, gta 6, gta online, fivem, جي تي ايه, جي تي اي, جاتا, فايف ام",
+    "Overwatch 2": "overwatch, ow, ow2, اوفرواتش, اوفر واتش",
+    "Apex Legends": "apex, apex legends, ايبكس, ابيكس",
+    "Among Us": "among us, amongus, امونج اس, امونج اص, امنج اس",
+    "Fall Guys": "fall guys, فول جايز, فال جايز",
+    "Gang Beasts": "gang beasts, جانج بيستس",
+    "Party Animals": "party animals, بارتي انيمالز",
+    "Pummel Party": "pummel party, بامل بارتي",
+    "Stumble Guys": "stumble guys, ستمبل جايز",
+    "Gartic Phone": "gartic phone, gartic, جارتك فون, جارتيك فون, جارتك",
+    "Codenames": "codenames, code names, كود نيمز",
+    "UNO": "uno, اونو",
+    "Lethal Company": "lethal company, lethal, ليثال كومباني, ليثل كومباني",
+    "R.E.P.O.": "repo, r e p o, ريبو",
+    "PEAK": "peak, بيك جيم",
+    "Phasmophobia": "phasmophobia, phasmo, فازموفوبيا, فازمو",
+    "Dead by Daylight": "dead by daylight, dbd, ديد باي دايلايت",
+    "Content Warning": "content warning, كونتنت وارنينج",
+    "Chained Together": "chained together, تشيند توجيذر",
+    "It Takes Two": "it takes two, ات تيكس تو",
+    "Split Fiction": "split fiction, سبليت فيكشن",
+    "Rust": "rust, راست",
+    "Terraria": "terraria, تيراريا",
+    "Marvel Rivals": "marvel rivals, rivals, مارفل رايفلز, رايفلز",
+    "Dota 2": "dota, dota 2, دوتا",
+    "Rainbow Six Siege": "rainbow six, siege, r6, رينبو سكس, سيج",
+    "Clash Royale": "clash royale, كلاش رويال",
+    "Brawl Stars": "brawl stars, براول ستارز",
+    "Sea of Thieves": "sea of thieves, سي اوف ثيفز",
+    "Elden Ring": "elden ring, nightreign, الدن رينج, ايلدن رينج",
+    "Tekken 8": "tekken, tekken 8, تيكن",
+    "LAMMA": "lamma, لمه, لمة",
+    "chess": "chess, شطرنج"
+  },
+  "league": {
+    "gank": "جانك, قانك, جنك, يجانك, اجانك, gang mid", "jungle": "جنجل, جانجل, جانقل", "jungler": "جنجلر, جانجلر", "top lane": "توب لين, التوب", "mid lane": "ميد لين, الميد, ميد", "bot lane": "بوت لين, البوت لين", "ADC": "ايه دي سي, اي دي سي, a d c", "support": "سبورت, سابورت", "ward": "وارد, ورد لين", "wards": "واردز, واردات", "baron": "بارون, البارون, نشور", "dragon": "دراجون, الدراجون, دريك ليج", "minions": "مينيونز, المينيونز", "turret": "تاريت, توريت, التاور, تاور", "inhibitor": "انهيبيتور, انهب", "nexus": "نكسس, النكسس", "flash": "فلاش", "ignite": "اجنايت", "smite": "سمايت", "roam": "روم لين, رومنج", "farm": "فارم, يفرم, افرم", "feed": "فيد, فيدر, بيفيد, يفيد", "tilt": "تلت, تيلت, متلت", "int": "انت ليج, انتينج", "pentakill": "بنتاكيل, بنتا كيل, بنتا", "first blood": "فيرست بلاد, فرست بلود", "ult": "الت, اولتي, التميت, الالتي", "KDA": "كي دي ايه", "champion": "تشامبيون, شامبيون, شامبيونز", "champ select": "شامب سيليكت, تشامب سلكت", "ARAM": "ارام, اارام", "soloQ": "سولو كيو, solo queue, solo q", "flex": "فلكس, فليكس", "LP": "ال بي, ليج بوينتس", "elo": "ايلو, الو ليج", "smurf": "سميرف, سمرف", "carry": "كاري, يكاري, اكاري", "nerf": "نيرف, اتنيرف", "buff": "باف, بفف", "meta": "ميتا", "build": "بيلد", "wave": "ويف", "freeze": "فريز", "peel": "بيل ليج", "dive": "دايف", "kite": "كايت", "burst": "برست", "skin": "سكين, سكن", "Arcane": "اركين"
+  },
+  "tft": {
+    "augment": "اوجمنت, اوجمينت, اوقمنت", "augments": "اوجمنتس, اوجمنتات, اوجمينتس", "reroll": "ريرول, رول داون", "comp": "كومب, تيم كومب", "carousel": "كاروسيل, كاروسل", "chosen": "تشوزن", "trait": "تريت", "traits": "تريتس, تريتات", "emblem": "امبلم, ايمبلم", "economy": "ايكونومي, ايكو", "econ": "ايكون", "three star": "ثري ستار, تلات نجوم, 3 star", "top four": "توب فور, توب 4", "Double Up": "دابل اب, دبل اب", "hyper roll": "هايبر رول", "bench": "بنش", "lobby": "لوبي, اللوبي", "Challenger": "شالنجر, تشالنجر", "Grandmaster": "جراند ماستر, جراندماستر", "Master": "ماستر", "Diamond": "دايموند, ديموند", "Emerald": "ايمرالد, امرالد", "Platinum": "بلاتينيوم, بلاتينم, بلات", "Gold": "جولد", "Silver": "سيلفر", "Bronze": "برونز, برونزي", "Iron": "ايرون, ايرن", "rank": "رانك, رنك", "ranked": "رانكد, رانكيد"
+  },
+  "minecraft": {
+    "hardcore": "هاردكور, هارد كور", "creeper": "كريبر", "creepers": "كريبرز, كريبرات", "Ender Dragon": "اندر دراجون, الاندر دراجون", "Nether": "نيذر, نذر, النيذر", "The End": "ذا اند", "diamond": "دايموند ماينكرافت, دايمند", "netherite": "نيذرايت, نذرايت", "enchant": "انشانت, انتشانت", "elytra": "اليترا, ايليترا", "redstone": "ريدستون, ريد ستون", "villager": "فيليجر, فيلجر", "zombie": "زومبي", "skeleton": "سكيلتون, سكلتون", "enderman": "اندرمان, اندر مان", "warden": "واردن", "respawn": "ريسبون, ريسباون", "survival": "سرفايفل, سيرفايفل", "creative": "كرييتيف", "mod": "مود ماينكرافت", "modpack": "مودباك, مود باك", "seed": "سيد ماينكرافت", "totem": "توتم, توتيم", "crafting table": "كرافتنج تيبل", "spawn": "سبون, سباون", "speedrun": "سبيدرن, سبيد رن", "SMP": "اس ام بي"
+  },
+  "fc": {
+    "penalty": "بنالتي, بلنتي, ضربه جزاء", "Ultimate Team": "التميت تيم, التيميت تيم", "pack": "باك فيفا, باكدج", "Weekend League": "ويكند ليج, ويك اند ليج", "Pro Clubs": "برو كلوبز, برو كلبز", "Rush": "راش مود", "skill move": "سكيل موف, مهاره", "rage quit": "ريدج كويت, رايج كويت", "own goal": "اون جول", "golden goal": "جولدن جول"
+  },
+  "valorant": {
+    "clutch": "كلاتش, كلتش, يكلتش", "ace": "ايس فالو, ايص", "spike": "سبايك, السبايك", "plant": "بلانت", "defuse": "ديفيوز, ديفوز", "Vandal": "فاندال, فندال", "Phantom": "فانتوم", "Operator": "اوبريتور, اوبي", "headshot": "هيدشوت, هيد شوت", "one tap": "وان تاب, وانتاب", "eco": "ايكو راوند", "Radiant": "راديانت", "Immortal": "ايمورتال, امورتال", "Jett": "جت, جيت", "Reyna": "رينا", "Sage": "سيج فالو", "Omen": "اومين", "smoke": "سموك", "flank": "فلانك", "peek": "بيك, يبيك", "rotate": "روتيت, يروتيت", "crosshair": "كروس هير", "aim": "ايم", "aimbot": "ايم بوت, ايمبوت", "recoil": "ريكويل", "overtime": "اوفرتايم, اوفر تايم"
+  },
+  "roblox": {
+    "obby": "اوبي روبلوكس", "Robux": "روبوكس, روبكس", "tycoon": "تايكون", "Blox Fruits": "بلوكس فروتس", "Brookhaven": "بروكهيفن", "Grow a Garden": "جرو ا جاردن", "Steal a Brainrot": "ستيل ا برين روت"
+  },
+  "discord": {
+    "push to talk": "بوش تو توك, بوش توتوك, بوش تو تك", "mute": "ميوت", "deafen": "ديفن, ديفين", "server": "سيرفر", "channel": "شانل, تشانل", "voice": "فويس", "screen share": "سكرين شير, شير سكرين", "stream": "ستريم", "streamer": "ستريمر", "live": "لايف", "clip": "كليب", "raid": "ريد, رايد", "host": "هوست", "sub": "ساب", "subs": "سابس", "follow": "فولو", "donation": "دونيشن", "chat": "شات", "mod": "مود", "overlay": "اوفرلاي", "OBS": "او بي اس", "bitrate": "بيتريت", "Nitro": "نيترو, نايترو", "emote": "ايموت", "bot": "بوت", "role": "رول", "ping": "بينج, بنج", "lag": "لاج, لاق, بيلاج", "FPS": "اف بي اس", "mic": "مايك", "headset": "هيدسيت"
+  },
+  "general": {
+    "AFK": "ايه اف كيه, افك, اي اف كي, ا ف ك", "GG": "جي جي", "GG WP": "جي جي دبليو بي", "EZ": "ايزي", "duo": "ديو, دو, دويو", "trio": "تريو", "squad": "سكواد", "lobby": "لوبي", "party": "بارتي", "queue": "كيو", "custom": "كستم, كاستم", "scrim": "سكريم", "tournament": "تورنمنت, تورنامنت, بطوله", "noob": "نوب, نووب", "pro": "برو", "hack": "هاك, هكر, هاكر", "cheater": "تشيتر, شيتر", "toxic": "توكسيك, توكسك", "combo": "كومبو", "boss": "بوص, بوس فايت", "loot": "لوت", "grind": "جرايند, بجرايند", "XP": "اكس بي", "level up": "ليفل اب", "update": "ابديت", "patch": "باتش", "season": "سيزون", "battle pass": "باتل باس", "controller": "كنترولر, دراع", "keyboard": "كيبورد", "MVP": "ام في بي", "clutch": "كلاتش", "throw": "ثرو, ثرونا", "comeback": "كومباك, كام باك", "rematch": "ريماتش, ري ماتش", "surrender": "سرندر, سارندر", "FF": "اف اف", "respawn": "ريسبون", "cooldown": "كولداون", "one shot": "وان شوت, ون شوت", "camp": "كامب, بيكامب", "camper": "كامبر", "spam": "سبام", "bug": "باج, بج", "glitch": "جليتش", "skill issue": "سكيل اشيو", "W": "دبليو", "sweaty": "سويتي"
+  }
+}
