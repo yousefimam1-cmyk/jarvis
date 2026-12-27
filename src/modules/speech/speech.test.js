@@ -98,5 +98,6 @@ test('listener: a name said right after a short pause is not cut; an answer need
   L.wake('u', 8000 + 20 * 320 + 3200); await wait(160);
   assert.equal(got.length, 1); assert.ok(resets.length >= 1);
   say(20); await wait(200); assert.equal(got.length, 1, 'no name: dropped');
-  L.arm('u', 500); say(20); await wait(200); assert.equal(got.length, 2, 'armed: taken'); L.stop();
+  L.arm('u', 500); say(20); await wait(200); assert.equal(got.length, 2, 'armed: taken');
+  L.arm('u', 500, true); say(20); await wait(200); assert.equal(got.length, 3, 'after an answer: taken, without the name'); L.stop();
 });

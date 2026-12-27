@@ -260,7 +260,7 @@ function convert(type, v, S, arg) {
  * find(text, ctx) -> null | {name, args, free, score, sure} | {hint} | {who|where, name} | {unsure: name}
  * ctx: {members, channels, speaker, spoken, url(token), person(text), room(text)}
  */
-export function find(text, ctx) { return search(text, ctx, 0) ?? (ctx.strict ? null : search(text, ctx, 1)); }
+export function find(text, ctx) { const r = search(text, ctx, 0); if (r || ctx.strict) return r; const x = search(text, ctx, 1); return x && { ...x, loose: true }; }
 function search(text, ctx, loose) {
   const t = squashAll(text); const n = t.length; if (!n || n > 60) return null;
   if (loose && (n < 3 || n > 12 || t.some((w) => STORY.has(w)))) return null;
@@ -317,7 +317,7 @@ function search(text, ctx, loose) {
   if (e.hint) return { hint: name };
   const args = finish(e, best.args, S); if (!args) return null;
   if (RISKY.has(name) && (best.bent || (PERSON.test(name) && best.blur > 0.12) || (second && second.score > best.score - 0.05 && !second.e.hint && RISKY.has(second.e.action)))) return { unsure: name, args };
-  return { name, args, free: best.free > 0, score: best.score, sure: !best.bent, lits: best.lits };
+  return { name, args, free: best.free > 0, score: best.score, sure: !best.bent, lits: best.lits, odd: best.odd };
 }
 /** Second try for harmless actions only: up to three unknown words in between ("save the last play as a clip"). Never for free text, risky actions, or a story about somebody. */
 const SOFT = /^(?:music\.(?:pause|resume|skip|previous|now|queue|loop|shuffle|volume|filter|stations|stop)|alerts\.(?:clip|status)|recorder\.(?:start|stop|status)|game\.(?:pick|trivia|lol|tft|lastmatch|balance|rich|daily|scramble)|level\.(?:rank|top)|util\.(?:timer|reminders|mcstatus|server)|vc\.(?:lock|limit)|rooms\.split|event\.list|community\.(?:quote|badges)|soundboard\.(?:list|random)|webplayer\.link|ticket\.open)$/;
