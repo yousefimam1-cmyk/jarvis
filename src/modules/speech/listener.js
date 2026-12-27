@@ -21,11 +21,13 @@ export function createListener({ gapMs = 700, maxMs = 12_000, armedMs = 7000, gr
     if (!p) { if (people.size >= maxUsers) return null; p = { dec: decoder(), parts: [], bytes: 0, base: 0, wakeAt: -1, armed: 0, pend: [], pendBytes: 0, timer: null }; people.set(user, p); }
     return p;
   }
+  const mine = (p) => p.forMe || p.armed > now();                      // the time to answer counts until the person starts, not until they finish
   const flush = (user, p) => { if (p.pendBytes) { feed(user, Buffer.concat(p.pend)); p.pend = []; p.pendBytes = 0; } };
   function packet(user, opus) {
     const p = get(user); if (!p || !opus?.length) return;
     let pcm; try { pcm = to16k(p.dec.decode(opus)); } catch { return; }
     if (p.closed) return;
+    if (p.armed > now()) p.forMe = true;
     // talking again before the last sentence was let go: it goes on. (Dropping it here would cut the start of "Jarvis".)
     if (p.waiting) { p.waiting = false; clearTimeout(p.grace); p.pad = (p.pad ?? 0) + SEC * 0.5; } // the silence that end() added
     let e = 0; for (let i = 0; i + 1 < pcm.length; i += 16) e += pcm.readInt16LE(i) ** 2;
@@ -35,7 +37,7 @@ export function createListener({ gapMs = 700, maxMs = 12_000, armedMs = 7000, gr
     p.parts.push(pcm); p.bytes += pcm.length; p.pend.push(pcm); p.pendBytes += pcm.length;
     if (p.pendBytes >= SEC * 0.16) flush(user, p);
     // nobody called: keep only the last 3 seconds
-    if (p.wakeAt < 0 && !(p.armed > now()) && !keep?.(user)) while (p.bytes > SEC * 3 && p.parts.length > 1) { const n = p.parts.shift().length; p.bytes -= n; p.base += n; }
+    if (p.wakeAt < 0 && !mine(p) && !keep?.(user)) while (p.bytes > SEC * 3 && p.parts.length > 1) { const n = p.parts.shift().length; p.bytes -= n; p.base += n; }
     clearTimeout(p.timer); p.timer = setTimeout(() => end(user), gapMs); p.timer.unref?.();
     if (p.bytes >= SEC * maxMs / 1000) end(user);
   }
@@ -49,13 +51,13 @@ export function createListener({ gapMs = 700, maxMs = 12_000, armedMs = 7000, gr
   function end(user) {
     const p = people.get(user); if (!p) return;
     clearTimeout(p.timer); p.pend.push(Buffer.alloc(SEC * 0.5)); p.pendBytes += SEC * 0.5; flush(user, p);   // silence pushes the last word through the wake model
-    if (p.wakeAt >= 0 || p.armed > now()) { finish(user, p); return; }
+    if (p.wakeAt >= 0 || mine(p)) { finish(user, p); return; }
     p.waiting = true;                                                  // the model may still answer for the last word
     clearTimeout(p.grace); p.grace = setTimeout(() => { if (p.waiting) finish(user, p); }, graceMs); p.grace.unref?.();
   }
   function finish(user, p) {
-    const all = Buffer.concat(p.parts); const at = p.wakeAt < 0 ? -1 : Math.max(0, p.wakeAt - p.base); const armed = p.armed > now(); const open = armed && at < 0 && Boolean(p.open); const voiced = p.voiced ?? 0; p.voiced = 0;
-    p.parts = []; p.bytes = 0; p.base = 0; p.pad = 0; p.wakeAt = -1; p.waiting = false; p.armed = 0; p.open = false; clearTimeout(p.grace); reset?.(user);
+    const all = Buffer.concat(p.parts); const at = p.wakeAt < 0 ? -1 : Math.max(0, p.wakeAt - p.base); const armed = mine(p); const open = armed && at < 0 && Boolean(p.open); const voiced = p.voiced ?? 0; p.voiced = 0;
+    p.parts = []; p.bytes = 0; p.base = 0; p.pad = 0; p.wakeAt = -1; p.waiting = false; p.armed = 0; p.forMe = false; p.open = false; clearTimeout(p.grace); reset?.(user);
     if (p.teach) { if (all.length >= SEC * 0.25 && all.length <= SEC * 2.6) p.teach(all); return; } // /teach: these are examples of the name
     if (at < 0 && !armed && keep?.(user) && voiced >= SEC * 0.3) { onMissed?.(user, all); return; }
     if (at < 0 && !armed) return;                                      // not for Jarvis: gone
