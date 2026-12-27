@@ -123,6 +123,18 @@ test('a saved 24/7 Quran station does not come back, a surah in the queue does',
   assert.deepEqual(p.saved?.queue?.map((t) => t.title) ?? p.queue.map((t) => t.title), ['سورة الكهف']);
   await b.stop();
 });
+test('every answer and command description has its Arabic text', async () => {
+  const src = fs.readFileSync(new URL('./index.js', import.meta.url), 'utf8');
+  const blank = [...src.matchAll(/\b(?:R|NO)\(\s*(['`])((?:(?!\1).)*)\1\s*,/g)].filter((m) => !/[\u0600-\u06FF]/.test(m[2])).map((m) => m[0]);
+  assert.deepEqual(blank, []);
+  const { b } = await setup(audius([]));
+  for (const c of mod.commands) assert.match(c.data.description, /[\u0600-\u06FF]/, c.data.name);
+  assert.match((await b.act('music.leave', {}, b.owner)).say_ar, /[\u0600-\u06FF]/);
+  await b.act('music.play', { query: 'demons' }, b.owner);
+  b.ctx.voice.kick ??= () => {};        // the test voice has none
+  const out = await b.act('music.leave', {}, b.owner); assert.ok(out.ok, JSON.stringify(out)); assert.match(out.say_ar, /[\u0600-\u06FF]/);
+  await b.stop();
+});
 test('/radio autocomplete: own and directory stations, in time, no Quran', async () => {
   let slow = false; const base = audius([]);
   const { b } = await setup((u) => (slow ? new Promise((ok) => { setTimeout(() => ok(base(u)), 300); }) : base(u)));

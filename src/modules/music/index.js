@@ -260,7 +260,7 @@ const startOr = (fn) => async (args, who, ctx) => {
   const b = await begin(ctx, who, all);
   if (b.ok === false) return b;
   const name = esc(label(b.list[0]));
-  return R(` **${name}**`, `Playing **${name}**`);
+  return R(`شغلت **${name}**`, `Playing **${name}**`);
 };
 /** Plays what resolve() found and says so. */
 async function start(ctx, who, r, { query, next, kind = 'text' } = {}) {
@@ -340,10 +340,10 @@ const actions = [
   act('previous', 'Play the song before this one', {}, control('previous', async (_a, _w, _c, { p }) => { const t = await p.previous(); return t ? R(`رجعنا لـ **${esc(label(t))}**.`, `Back to **${esc(label(t))}**.`) : NO('مفيش حاجة قبلها.', 'There is no earlier song.'); }, { need: false })),
   act('leave', 'Leave the voice channel: stops the music and the listening', {}, async (_a, { member, guild }, ctx) => {
     const here = ctx.voice.current(guild.id);
-    if (!here) return NO('   .', 'I am not in a voice channel.', 'idle');
-    if (member.voice?.channelId !== here.channelId && !ctx.can(member, 'mod')) return NO('     .', 'Join my voice channel first.');
+    if (!here) return NO('أنا مش في روم صوت.', 'I am not in a voice channel.', 'idle');
+    if (member.voice?.channelId !== here.channelId && !ctx.can(member, 'mod')) return NO('ادخل الروم بتاعتي الأول.', 'Join my voice channel first.');
     ctx.voice.kick(guild.id);
-    return R('.', 'I left the channel.');
+    return R('خرجت من الروم.', 'I left the channel.');
   }),
   act('stop', 'Stop the music, empty the queue and leave the room', {}, control('stop', async (_a, { member }, ctx, { p, boss, alone }) => {
     if (!boss && !alone && p.current?.by_id !== member.id) return NO('وقف الكل للأدمن أو اللي طلب الأغنية. تقدر تصوت بـ «عديها».', 'Stopping is for moderators or the person who asked for the song. You can vote to skip.', 'denied');
@@ -534,7 +534,7 @@ function commands(c) {
         await i.respond(names.map((x) => ({ name: x.slice(0, 100), value: x.slice(0, 100) })));
       },
     },
-    ...[['pause', '    Pause, or go on'], ['skip', '   Next song'], ['stop', '   Stop the music'], ['leave', '    Leave the voice channel']].map(([n, d]) => ({
+    ...[['pause', 'وقف مؤقتا أو كمل · Pause, or go on'], ['skip', 'الأغنية اللي بعدها · Next song'], ['stop', 'اقفل المزيكا · Stop the music'], ['leave', 'اخرج من الروم الصوتي · Leave the voice channel']].map(([n, d]) => ({
       data: new SlashCommandBuilder().setName(n).setDescription(d), level: 'everyone',
       run: (i, ctx) => flow(i, ctx, n === 'pause' && playerOf(ctx, i.guildId).paused ? 'resume' : n, {}),
     })),
