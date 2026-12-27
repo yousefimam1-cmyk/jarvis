@@ -152,11 +152,13 @@ async function missed(ctx, guildId, userId, pcm, called) {
   heard(ctx, { guildId, userId, channelId: room.channelId, text, woke: !open, t: { end: t0 - (ctx.config.gap_ms ?? 0) - (ctx.config.grace_ms ?? 0), stt: Date.now() - t0 }, ...(open && { open }) });
 }
 function heard(ctx, e) { ctx.bus.emit('speech:heard', e); if (!e.taken) ctx.bus.emit('speech:command', e); } // a running voice game may take it (e.taken)
+/** The wake word model wakes too easily on purpose. A longer sentence without anything like his name may be talk among friends: he may stay silent, and does nothing that could hurt. */
+export const doubtful = (raw) => String(raw ?? '').trim().split(/\s+/).length >= 5 && calledIn(raw, 0.6) === null;
 async function command(ctx, guildId, userId, pcm, open = false, woke = true) {
   const st = S.get(ctx); const room = st.rooms.get(guildId);
   if (!room || !st.limit(userId)) return;
   const t0 = Date.now(); const t = { end: t0 - (ctx.config.gap_ms ?? 0), stt: 0 };
-  let text; try { text = dropName(await st.stt.run(pcm)); } catch { if (!open) await deaf(ctx, guildId, room); return; }
+  let text; try { const raw = await st.stt.run(pcm); if (woke && !open && doubtful(raw)) { open = true; woke = false; ctx.log.info('woken, but no name in the text: maybe not for me'); } text = dropName(raw); } catch { if (!open) await deaf(ctx, guildId, room); return; }
   t.stt = Date.now() - t0;
   if (!ctx.consent.has(userId, 'listen') || !st.rooms.has(guildId)) return;               // said no while we were working
   if (open && !text) return;                                         // no name was said: nothing to complain about

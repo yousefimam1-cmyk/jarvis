@@ -179,3 +179,9 @@ test('a command that is only noise gives no text ("thank you" is Whisper\'s inve
 test('listener: arm(user, 0) (a voice game is over) also lets go of a sentence that has already begun', async () => {
   const { L, cmds } = rig({ graceMs: 40 }); L.arm('a', 5000); talk(L, 'a', 0.5); L.arm('a', 0); await tick(2); talk(L, 'a', 0.5); await tick(200); assert.equal(cmds().length, 0); L.stop();
 });
+
+test('a wake without his name in a longer sentence is doubtful; short commands and bent names are not', async () => {
+  const { doubtful } = await import('./index.js');
+  for (const x of ['I went to the shop with him yesterday', 'انا رحت المحل مع صاحبي امبارح']) assert.equal(doubtful(x), true, x);
+  for (const x of ['play some music', 'Jarvis can you please play some music', 'يا جارفيس شغل اي حاجة حلوة كده', 'Garves could you skip this song', '', null]) assert.equal(doubtful(x), false, String(x));
+});
