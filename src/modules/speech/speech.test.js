@@ -101,3 +101,29 @@ test('listener: a name said right after a short pause is not cut; an answer need
   L.arm('u', 500); say(20); await wait(200); assert.equal(got.length, 2, 'armed: taken');
   L.arm('u', 500, true); say(20); await wait(200); assert.equal(got.length, 3, 'after an answer: taken, without the name'); L.stop();
 });
+
+test('calledIn: finds his name anywhere in the text, in both alphabets, and not in other words', async () => {
+  const { calledIn } = await import('./index.js');
+  assert.equal(calledIn('Jarvis, play some music.'), 'play some music'); assert.equal(calledIn('Hey Jarves play music'), 'play music'); assert.equal(calledIn('يا جارفيس شغل اغنية'), 'شغل اغنيه'); assert.equal(calledIn('Jarvis?'), '');
+  assert.equal(calledIn('can you skip this song Jarvis'), 'can you skip this song');
+  for (const no of ['play travis scott', 'the service is nervous today', 'charles and harvey went home', 'شايف حارس المرمى']) assert.equal(calledIn(no), null, no);
+  for (const near of ['Jarred play music', 'جارفز شغل', 'Garbes play music']) assert.notEqual(calledIn(near, 0.6), null, near); assert.equal(calledIn('play travis scott', 0.6), null);
+});
+test('always: a sentence whose name the wake word model missed is given to onMissed, whole; others are dropped', async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)); const loud = Buffer.alloc(3840); for (let i = 0; i < 3840; i += 2) loud.writeInt16LE(i % 64 < 32 ? 6000 : -6000, i);
+  const miss = [], cmd = []; const L = createListener({ gapMs: 40, graceMs: 40, maxMs: 8000, keep: (u) => u === 'a', onMissed: (u, b) => miss.push([u, b.length / 32000]), onCommand: (_u, b) => cmd.push(b.length / 32000), feed() {}, reset() {}, decoder: () => ({ decode: (p) => p, close() {} }) });
+  const say = (u, n, b = loud) => { for (let i = 0; i < n; i++) L.packet(u, b); };
+  say('a', 250); say('b', 250); await wait(150); assert.equal(miss.length, 1); assert.equal(miss[0][0], 'a'); assert.ok(miss[0][1] > 4.9, 'all 5 seconds');
+  say('a', 100, Buffer.alloc(3840)); await wait(150); assert.equal(miss.length, 1, 'silence is not sent');
+  say('a', 200); L.wake('a', 3 * 16000); say('a', 50); await wait(150); assert.equal(miss.length, 1); assert.equal(cmd.length, 1); assert.ok(cmd[0] > 2.5 && cmd[0] < 3.2, `one second before the name and all after it: ${cmd[0]}`); L.stop();
+});
+test('the check has its own limits, does not stop commands, and ignores noise', async () => {
+  const kv = new Map(); let answer = { text: 'Jarvis', segments: [{ no_speech_prob: 0.9 }] }, status = 200; const s = createStt({ config: { stt: 'groq', cloud_audio: true, groq_per_day: 5, always_per_minute: 3 }, env: { GROQ_API_KEY: 'k' }, worker: {}, log: { warn() {} }, kv: { get: (k) => kv.get(k), set: (k, v) => kv.set(k, v) }, fetchFn: async () => new Response(JSON.stringify(answer), { status }) });
+  assert.equal(await s.check(Buffer.alloc(10)), null); answer = { text: 'Jarvis play', segments: [{ no_speech_prob: 0.1, avg_logprob: -0.2 }] }; assert.equal(await s.check(Buffer.alloc(10)), 'Jarvis play');
+  status = 429; assert.equal(await s.check(Buffer.alloc(10)), null); status = 200; assert.equal(await s.check(Buffer.alloc(10)), null, 'limit'); assert.equal(await s.run(Buffer.alloc(10)), 'Jarvis play');
+});
+test('he starts listening by himself when he joins and somebody said yes; /listen off keeps him quiet', async () => {
+  const b = await bot(); await b.voice.join(b.room, 'music'); b.ctx.bus.emit('voice:up', { guildId: b.guild.id, first: true }); await tick(); await tick(); assert.ok(!b.voice.signs.has('LISTEN'), 'nobody said yes');
+  b.consent.set(b.member.id, 'listen', true); b.ctx.bus.emit('voice:up', { guildId: b.guild.id, first: true }); await tick(); await tick(); await tick(); assert.ok(b.voice.signs.has('LISTEN'));
+  await b.slash('listen', { on: false }); assert.ok(!b.voice.signs.has('LISTEN')); b.ctx.bus.emit('voice:up', { guildId: b.guild.id, first: true }); await tick(); await tick(); await tick(); assert.ok(!b.voice.signs.has('LISTEN')); await b.stop();
+});

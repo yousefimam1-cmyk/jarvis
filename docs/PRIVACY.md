@@ -7,7 +7,7 @@
 
 **الأوامر الصوتية (لو متشغلة)**
 - محتاجة موافقة منفصلة. الصوت مبيتحفظش خالص. ممكن يتسجل نص الأمر اللي اتقال لـ Jarvis بس.
-- على السيرفر الصغير: السيرفر بيستنى كلمة «جارفيس» بس. بعد ما يسمعها، صوت الأمر ده لوحده (8 ثواني بالكتير، من نفس الشخص) بيتبعت لشركة Groq تحوله لكلام مكتوب. قبل كلمة «جارفيس» مفيش أي صوت بيتبعت. ممكن الكلمة تتسمع غلط، وساعتها الجملة دي هي اللي بتتبعت. اللي بيحصل عند Groq بيخضع لسياسة الخصوصية بتاعتهم.
+- على السيرفر الصغير: السيرفر بيستنى كلمة «جارفيس» بس. بعد ما يسمعها، صوت الأمر ده لوحده (8 ثواني بالكتير، من نفس الشخص) بيتبعت لشركة Groq تحوله لكلام مكتوب. قبل كلمة «جارفيس» مفيش أي صوت بيتبعت، إلا لو الشخص نفسه اختار «always» (`/listen always:true`، وهي شغالة لصاحب السيرفر، وبتتقفل بـ `/listen always:false`): ساعتها كل جملة منه بتتبعت لـGroq يدور على الاسم فيها، ولو مش موجود بتترمي فورًا. وبعد أي رد، جملة نفس الشخص اللي بعدها خلال 8 ثواني بتتبعت من غير الاسم. ولما يدخل روم بيبدأ يسمع لوحده، بس للي وافق، و`[LISTEN]` بيبقى في اسمه. ممكن الكلمة تتسمع غلط، وساعتها الجملة دي هي اللي بتتبعت. اللي بيحصل عند Groq بيخضع لسياسة الخصوصية بتاعتهم.
 
 **الرسايل والسيرفر**
 - Jarvis بيقرا الرسايل عشان الحماية والألعاب والتيكتات.
@@ -39,7 +39,7 @@
 
 **Voice commands (if switched on)**
 - Need their own consent. Audio is never saved. Only the text of a command addressed to Jarvis may be logged.
-- On the small server: the server only waits for the word "Jarvis". After hearing it, the sound of that one command (at most 8 seconds, from that person) is sent to Groq to be turned into text. Nothing is sent before the word. The word can be heard by mistake, and then that sentence is sent. What Groq does with it is covered by Groq's own privacy policy.
+- On the small server: the server only waits for the word "Jarvis". After hearing it, the sound of that one command (at most 8 seconds, from that person) is sent to Groq to be turned into text. Nothing is sent before the word, unless that person chose "always" (`/listen always:true`; the owner has it on, `/listen always:false` turns it off): then each of their sentences is sent to Groq to look for the name, and dropped at once when it is not there. After an answer, the same person's next sentence within 8 seconds is sent too, without the name. When he joins a voice channel he starts listening by himself, but only to people who said yes, and `[LISTEN]` is in his name. The word can be heard by mistake, and then that sentence is sent. What Groq does with it is covered by Groq's own privacy policy.
 
 **Messages and server features**
 - Jarvis reads messages for moderation, games and tickets.

@@ -11,9 +11,10 @@ const SEC = 32000;                                                     // bytes 
 
 /**
  * arm(user, ms, open): the next sentence needs no name. open = it follows an answer and may be meant for somebody else, so onCommand gets {open: true}.
+ * keep(user): this person chose "always": the whole sentence is kept, and onMissed(user, pcm) gets it when the wake word model heard no name.
  * opts: gapMs (silence that ends a sentence), maxMs, armedMs (after "Jarvis?" alone), feed(user, pcm), reset(user), onWake(user), onCommand(user, pcm, {afterWake})
  */
-export function createListener({ gapMs = 700, maxMs = 12_000, armedMs = 7000, graceMs = 600, maxUsers = 12, feed, reset, onWake, onCommand, onTalk, decoder = createDecoder, now = Date.now }) {
+export function createListener({ gapMs = 700, maxMs = 12_000, armedMs = 7000, graceMs = 600, maxUsers = 12, feed, reset, onWake, onCommand, onTalk, keep, onMissed, decoder = createDecoder, now = Date.now }) {
   const people = new Map(); let heard = { bytes: 0, peak: 0 };
   function get(user) {
     let p = people.get(user);
@@ -30,17 +31,19 @@ export function createListener({ gapMs = 700, maxMs = 12_000, armedMs = 7000, gr
     let e = 0; for (let i = 0; i + 1 < pcm.length; i += 16) e += pcm.readInt16LE(i) ** 2;
     const loud = Math.sqrt(e / Math.max(1, pcm.length / 16)); heard.bytes += pcm.length; heard.peak = Math.max(heard.peak, Math.round(loud));
     p.loud = loud > 500 ? Math.min(8, (p.loud ?? 0) + 1) : Math.max(0, (p.loud ?? 0) - 1); if (p.loud >= 4) onTalk?.(user);
+    if (loud > 300) p.voiced = (p.voiced ?? 0) + pcm.length;
     p.parts.push(pcm); p.bytes += pcm.length; p.pend.push(pcm); p.pendBytes += pcm.length;
     if (p.pendBytes >= SEC * 0.16) flush(user, p);
     // nobody called: keep only the last 3 seconds
-    if (p.wakeAt < 0 && !(p.armed > now())) while (p.bytes > SEC * 3 && p.parts.length > 1) { const n = p.parts.shift().length; p.bytes -= n; p.base += n; }
+    if (p.wakeAt < 0 && !(p.armed > now()) && !keep?.(user)) while (p.bytes > SEC * 3 && p.parts.length > 1) { const n = p.parts.shift().length; p.bytes -= n; p.base += n; }
     clearTimeout(p.timer); p.timer = setTimeout(() => end(user), gapMs); p.timer.unref?.();
     if (p.bytes >= SEC * maxMs / 1000) end(user);
   }
   /** Called when the wake word model heard "Jarvis" in this person's sound. */
   function wake(user, atSamples) {
     const p = people.get(user); if (!p) return;
-    if (p.wakeAt < 0) { p.wakeAt = Number.isFinite(atSamples) ? Math.min(p.base + p.bytes, Math.max(0, atSamples * 2 - (p.pad ?? 0))) : p.base + p.bytes; onWake?.(user); }
+    if (p.wakeAt < 0) { p.wakeAt = Number.isFinite(atSamples) ? Math.min(p.base + p.bytes, Math.max(0, atSamples * 2 - (p.pad ?? 0))) : p.base + p.bytes; onWake?.(user);
+      while (p.parts.length > 1 && p.base + p.parts[0].length < p.wakeAt - SEC * 3) { const n = p.parts.shift().length; p.bytes -= n; p.base += n; } } // keep(): what was said long before the name goes
     if (p.waiting) finish(user, p);
   }
   function end(user) {
@@ -51,9 +54,10 @@ export function createListener({ gapMs = 700, maxMs = 12_000, armedMs = 7000, gr
     clearTimeout(p.grace); p.grace = setTimeout(() => { if (p.waiting) finish(user, p); }, graceMs); p.grace.unref?.();
   }
   function finish(user, p) {
-    const all = Buffer.concat(p.parts); const at = p.wakeAt < 0 ? -1 : Math.max(0, p.wakeAt - p.base); const armed = p.armed > now(); const open = armed && at < 0 && Boolean(p.open);
+    const all = Buffer.concat(p.parts); const at = p.wakeAt < 0 ? -1 : Math.max(0, p.wakeAt - p.base); const armed = p.armed > now(); const open = armed && at < 0 && Boolean(p.open); const voiced = p.voiced ?? 0; p.voiced = 0;
     p.parts = []; p.bytes = 0; p.base = 0; p.pad = 0; p.wakeAt = -1; p.waiting = false; p.armed = 0; p.open = false; clearTimeout(p.grace); reset?.(user);
     if (p.teach) { if (all.length >= SEC * 0.25 && all.length <= SEC * 2.6) p.teach(all); return; } // /teach: these are examples of the name
+    if (at < 0 && !armed && keep?.(user) && voiced >= SEC * 0.3) { onMissed?.(user, all); return; }
     if (at < 0 && !armed) return;                                      // not for Jarvis: gone
     const tail = all.length - at;                                      // sound after the name was heard; the model hears it a little late
     const after = at < 0 ? all : all.subarray(Math.max(0, at - (at % 2) - SEC));     // one second before: the name is removed from the text later

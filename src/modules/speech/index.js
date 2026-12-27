@@ -25,6 +25,14 @@ export function dropName(text) {
   const w = t.split(' '); const i = w.slice(0, 3).findIndex((x) => Math.max(similar(x, 'جارفيس'), similar(x, 'jarvis'), similar(x, 'garfees'), similar(x, 'jarfees'), similar(x, 'charvis'), similar(x, 'جافيس')) >= 0.6);
   return i < 0 ? t : w.slice(i + 1).join(' ');
 }
+/** Was he called in this text? null, or the text without his name. Travis (Scott) is no Jarvis. */
+export function calledIn(raw, close = 0.8) {
+  const strict = stripWake(raw); if (strict.woke) return strict.text;
+  const other = (x) => /^(?:travis|charles|carves|carvers|ترافيس|ترافس|تشارلز)$/.test(x);
+  const s = stripWake(raw, { heard: true }); if (s.woke && !other(strict.text.split(' ')[0])) return s.text;
+  const w = strict.text.split(' '); const i = w.findIndex((x) => x.length >= 4 && !other(x) && Math.max(similar(x, 'jarvis'), similar(x, 'جارفيس')) >= close);
+  return i < 0 ? null : (i < 3 ? w.slice(i + 1) : w.filter((_, n) => n !== i)).join(' ');
+}
 const humans = (guild, channelId) => [...guild.members.cache.values()].filter((m) => m.voice?.channelId === channelId && !m.user?.bot);
 const langOfText = (s) => (/[\u0600-\u06FF]/.test(s) ? 'ar' : 'en');
 
@@ -64,9 +72,17 @@ function hush(ctx, guildId) { const st = S.get(ctx); st.cut.set(guildId, (st.cut
 const CHIME = (() => { const n = 9600; const b = Buffer.alloc(n * 4); for (let i = 0; i < n; i++) { const t = i / 48000; const f = i < n / 2 ? 660 : 880; const v = Math.round(Math.sin(2 * Math.PI * f * t) * 5000 * Math.sin((Math.PI * (i % (n / 2))) / (n / 2))); b.writeInt16LE(v, i * 4); b.writeInt16LE(v, i * 4 + 2); } return b; })();
 
 /* ---------- listening ---------- */
-async function startListening(ctx, channel, textChannel) {
+async function startListening(ctx, channel, textChannel, auto = false) {
   const st = S.get(ctx); const guildId = channel.guild.id;
   if (st.rooms.has(guildId)) return null;
+  if (st.starting.has(guildId)) return st.starting.get(guildId);
+  const p = open(ctx, channel, textChannel, auto).finally(() => st.starting.delete(guildId));
+  st.starting.set(guildId, p); return p;
+}
+/** Every sentence of this person is checked for the name. Off, unless they chose it; the owner has it on from the start. */
+const always = (ctx, guild, u) => { const v = S.get(ctx).kv.get(`always:${u}`); return v ?? ctx.can(guild.members.cache.get(u), 'owner'); };
+async function open(ctx, channel, textChannel, auto) {
+  const st = S.get(ctx); const guildId = channel.guild.id;
   let f; try { f = await st.worker.start(); } catch (e) { return ['no_worker', { why: e.message }]; }
   if (!f.wake) return ['no_worker', { why: 'wake word model' }];
   if (!f.stt && st.stt.cloud()) return ['no_worker', { why: `speech to text (${st.stt.cloud()})` }];
@@ -74,10 +90,14 @@ async function startListening(ctx, channel, textChannel) {
   try { await ctx.voice.sign(guildId, 'LISTEN', true); } catch { ctx.voice.leave(guildId, 'speech'); return ['no_sign']; }
   const key = (u) => `${guildId}:${u}`; const c = ctx.config;
   const talk = { from: 0, last: 0 };
+  const every = new Map(); // read for every packet, so not from the database
+  const keep = (u) => { if (!every.has(u)) every.set(u, Boolean(st.stt.check) && !st.stt.cloud() && Boolean(always(ctx, channel.guild, u))); return every.get(u); };
+  const called = () => { ctx.voice.duck?.(guildId, 9000); hush(ctx, guildId); if (c.chime && ctx.voice.current(guildId)) ctx.voice.play(guildId, Readable.from([CHIME], { objectMode: false }), { kind: 'sfx', type: 'raw' }); };
   const L = createListener({
+    keep, onMissed: (u, pcm) => void missed(ctx, guildId, u, pcm, called),
     gapMs: c.gap_ms, graceMs: c.grace_ms, maxMs: c.max_seconds * 1000, armedMs: c.armed_seconds * 1000,
     feed: (u, pcm) => st.worker.feed(key(u), pcm), reset: (u) => st.worker.reset(key(u)),
-    onWake: () => { ctx.log.info('wake word heard'); ctx.voice.duck?.(guildId, 9000); hush(ctx, guildId); if (c.chime && ctx.voice.current(guildId)) ctx.voice.play(guildId, Readable.from([CHIME], { objectMode: false }), { kind: 'sfx', type: 'raw' }); },
+    onWake: () => { ctx.log.info('wake word heard'); called(); },
     // talking turns the music down, for 6 seconds at most: music that leaks into a microphone must not hold it down
     onTalk: () => { const n = Date.now(); if (n - talk.last > 2500) talk.from = n; talk.last = n; if (ctx.config.duck_on_talk && n - talk.from < 6000) ctx.voice.duck?.(guildId, 1200); },
     onCommand: (u, pcm, o) => void command(ctx, guildId, u, pcm, o?.open),
@@ -85,8 +105,8 @@ async function startListening(ctx, channel, textChannel) {
   const beat = setInterval(() => { const h = L.heard(); if (h.seconds) ctx.log.info(`last minute: ${h.seconds} s of sound, loudest ${h.peak}, music ${ctx.voice.current(guildId)?.playing ? 'on' : 'off'}`); }, 60_000); beat.unref?.();
   const seen = new Set();
   const off = ctx.voice.onUserOpus(guildId, (u, packet) => { const ok = ctx.consent.has(u, 'listen'); if (!seen.has(`${u}${ok}`)) { seen.add(`${u}${ok}`); ctx.log.info(`sound arrives from ${u}, may listen: ${ok}`); } if (ok) L.packet(u, packet); }, { kind: 'listen' });
-  st.rooms.set(guildId, { L, off: () => { clearInterval(beat); off(); }, channelId: channel.id });
-  const ask = humans(channel.guild, channel.id).filter((m) => ctx.consent.state(m.id, 'listen') === null).map((m) => m.id);
+  st.rooms.set(guildId, { L, every, off: () => { clearInterval(beat); off(); }, channelId: channel.id });
+  const ask = auto ? [] : humans(channel.guild, channel.id).filter((m) => ctx.consent.state(m.id, 'listen') === null).map((m) => m.id);
   if (ask.length) await askConsent(ctx, textChannel ?? channel, ask).catch((e) => ctx.log.warn(`could not ask for consent: ${e.message}`));
   return null;
 }
@@ -97,6 +117,18 @@ async function stopListening(ctx, guildId, leave = true) {
   await ctx.voice.sign(guildId, 'LISTEN', false).catch(() => {});
   if (leave) ctx.voice.leave(guildId, 'speech');
   return true;
+}
+/** The wake word model heard no name in this sentence: look for it in the text. */
+async function missed(ctx, guildId, userId, pcm, called) {
+  const st = S.get(ctx); const t0 = Date.now(); const raw = await st.stt.check(pcm); if (!raw) return;
+  const room = st.rooms.get(guildId); if (!room || !ctx.consent.has(userId, 'listen')) return;
+  let text = calledIn(raw); const open = text === null;                   // only something like his name: he answers, but does nothing that could hurt
+  if (open) text = calledIn(raw, 0.6); if (text === null) return;         // not for Jarvis: gone, not logged
+  if (!st.limit(userId)) return;
+  ctx.log.info(`name found in the text, the wake word model missed it (${Date.now() - t0} ms)`); called();
+  if (!text) { room.L.arm(userId); return; }
+  ctx.log.info(`heard a command from ${userId} (${text.length} letters)`);
+  ctx.bus.emit('speech:command', { guildId, userId, channelId: room.channelId, text, t: { end: t0 - (ctx.config.gap_ms ?? 0) - (ctx.config.grace_ms ?? 0), stt: Date.now() - t0 }, ...(open && { open }) });
 }
 async function command(ctx, guildId, userId, pcm, open = false) {
   const st = S.get(ctx); const room = st.rooms.get(guildId);
@@ -119,12 +151,13 @@ async function command(ctx, guildId, userId, pcm, open = false) {
 const QUIET = { parse: [] };
 const commands = [
   {
-    data: new SlashCommandBuilder().setName('listen').setDescription('أوامر صوتية بـ"يا جارفيس" · Voice commands').addBooleanOption((o) => o.setName('on').setDescription('شغال؟ on / off').setRequired(true)), level: 'everyone',
+    data: new SlashCommandBuilder().setName('listen').setDescription('أوامر صوتية بـ"يا جارفيس" · Voice commands').addBooleanOption((o) => o.setName('on').setDescription('شغال؟ on / off').setRequired(true)).addBooleanOption((o) => o.setName('always').setDescription('Check every sentence of mine for his name (they all go to Groq)')), level: 'everyone',
     async run(i, ctx) {
-      const t = (k, v) => ctx.t(k, v, i.locale); const channel = i.member.voice?.channel; const room = S.get(ctx).rooms.get(i.guildId);
-      if (!i.options.getBoolean('on')) { if (room && room.channelId !== channel?.id && !ctx.can(i.member, 'mod')) { await i.reply({ content: t('not_with_me'), flags: 64 }); return; } await stopListening(ctx, i.guildId); await i.reply({ content: t('listen_off'), flags: 64 }); return; }
+      const t = (k, v) => ctx.t(k, v, i.locale); const channel = i.member.voice?.channel; const st = S.get(ctx); const room = st.rooms.get(i.guildId);
+      const all = i.options.getBoolean('always'); if (typeof all === 'boolean') { st.kv.set(`always:${i.user.id}`, all); room?.every.delete(i.user.id); }
+      if (!i.options.getBoolean('on')) { if (room && room.channelId !== channel?.id && !ctx.can(i.member, 'mod')) { await i.reply({ content: t('not_with_me'), flags: 64 }); return; } st.quiet.add(i.guildId); await stopListening(ctx, i.guildId); if (!ctx.voice.current(i.guildId)) st.quiet.delete(i.guildId); await i.reply({ content: t('listen_off'), flags: 64 }); return; }
       if (!channel) { await i.reply({ content: t('join_first'), flags: 64 }); return; }
-      await i.deferReply(); const bad = await startListening(ctx, channel, i.channel);
+      st.quiet.delete(i.guildId); await i.deferReply(); const bad = await startListening(ctx, channel, i.channel);
       await i.editReply({ content: bad ? t(...bad) : t('listening'), allowedMentions: QUIET });
     },
   },
@@ -209,6 +242,8 @@ export default {
     tts: 'supertonic', voice: 'M1', speed: 0.95, steps: 8, effect: 'butler', volume: 1, cache_mb: 200, pronounce: {},
     profile: 'jarvis', elevenlabs: { enabled: true, monthly_chars: 1000, model: 'eleven_v4' },
     chime: true, speak_text_replies: false, gap_ms: 700, max_seconds: 12, armed_seconds: 15, grace_ms: 600,
+    auto_listen: true,    // listen as soon as he is in a voice channel with somebody who said yes to it
+    always_per_minute: 12, always_per_day: 1200, // sentences checked for the name at Groq, for people who chose "always"
     follow_ms: 8000,      // after an answer the same person may go on without the name for this long; 0 = off
   },
   strings, commands, actions: [],
@@ -222,7 +257,7 @@ export default {
   },
   async init(ctx) {
     const c = ctx.config; const kv = ctx.db.kv('speech'); const dataDir = ctx.appConfig?.data_dir ?? path.resolve('data'); const env = ctx.env ?? {};
-    const st = { kv, rooms: new Map(), queue: new Map(), now: new Map(), cut: new Map(), limit: limiter(12, 60_000), sayLimit: limiter(3, 20_000), readLimit: limiter(6, 30_000) };
+    const st = { kv, starting: new Map(), quiet: new Set(), rooms: new Map(), queue: new Map(), now: new Map(), cut: new Map(), limit: limiter(12, 60_000), sayLimit: limiter(3, 20_000), readLimit: limiter(6, 30_000) };
     S.set(ctx, st);
     const onWake = (k, at) => st.onWake(k, at);
     // No Python worker (the lite profile) -> wake word in Node, speech to text at Groq (wake/lite.js). It changes c, so it comes before createStt.
@@ -243,6 +278,13 @@ export default {
       } if ((!said || said === 'partial') && st.worker.lite && r.source === 'voice') return writeReply(ctx, r); }); });
     ctx.bus.on('consent', ({ userId, kind, yes }) => { if (kind === 'listen' && !yes) for (const r of st.rooms.values()) r.L.drop(userId); });
     ctx.bus.on('voice:sign-lost', ({ guildId }) => void stopListening(ctx, guildId));
+    ctx.bus.on('voice:up', ({ guildId, first }) => {
+      if (!first || c.auto_listen === false || st.quiet.has(guildId) || st.rooms.has(guildId) || st.starting.has(guildId)) return;
+      const here = ctx.voice.current(guildId), channel = ctx.client.guilds.cache.get(guildId)?.channels.cache.get(here?.channelId);
+      if (!channel || here.owners.includes('speech') || here.owners.includes('speech-say') || !humans(channel.guild, channel.id).some((m) => ctx.consent.has(m.id, 'listen'))) return;
+      void startListening(ctx, channel, null, true).then((bad) => ctx.log.info(bad ? `could not start listening by myself: ${bad[0]}` : 'listening, started by myself')).catch((e) => ctx.log.warn(`auto listen: ${e.message}`));
+    });
+    ctx.bus.on('voice:left', ({ guildId }) => st.quiet.delete(guildId));
     ctx.bus.on('voice:left', ({ guildId }) => void stopListening(ctx, guildId, false));
     ctx.bus.on('voice:down', ({ guildId }) => hush(ctx, guildId));
     ctx.bus.on('voice:moved', ({ guildId, to }) => { const r = st.rooms.get(guildId); if (r) { r.L.stop(); r.channelId = to; } });
@@ -254,6 +296,6 @@ export default {
     const py = c.worker || pythonOf(c) ? (st.worker.running ? `wake ${f.wake ? 'on' : 'off'}, stt ${f.stt ?? st.stt.cloud() ?? 'groq'}, voice ${f.tts ?? 'off'}` : 'ready') : 'off: run workers/speech/setup.sh';
     return `${py} · ElevenLabs: ${st.maker.elevenOff() ?? `${st.maker.used()}/${c.elevenlabs.monthly_chars}`}`;
   },
-  async forget(userId, ctx) { const st = S.get(ctx); st.kv.delete(`read:${userId}`); const names = st.kv.get('names') ?? {}; if (names[userId]) { delete names[userId]; st.kv.set('names', names); void st.worker.teach?.(Object.values(names).flat()); } for (const r of st.rooms.values()) r.L.drop(userId); },
+  async forget(userId, ctx) { const st = S.get(ctx); st.kv.delete(`read:${userId}`); st.kv.delete(`always:${userId}`); const names = st.kv.get('names') ?? {}; if (names[userId]) { delete names[userId]; st.kv.set('names', names); void st.worker.teach?.(Object.values(names).flat()); } for (const r of st.rooms.values()) r.L.drop(userId); },
 };
 export { speak, startListening, stopListening };

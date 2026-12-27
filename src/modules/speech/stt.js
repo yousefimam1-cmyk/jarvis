@@ -17,8 +17,24 @@ export function createStt({ config, env, worker, log, kv, fetchFn = fetch }) {
     if (!r.ok) throw new Error(`Groq answered ${r.status}`);
     return String((await r.json()).text ?? '').trim();
   }
+  // "Always": a sentence without a heard name is read as text to look for the name. It has its own small limits, so real commands always have room at Groq.
+  let recent = [], rest = 0;
+  async function check(pcm) {
+    const n = Date.now(); recent = recent.filter((x) => n - x < 60_000); const u = kv.get('groq_check'); const used = u?.day === day() ? u.n : 0;
+    if (cloud() || n < rest || n < paused || recent.length >= (config.always_per_minute ?? 12) || used >= (config.always_per_day ?? 1200)) return null;
+    recent.push(n); kv.set('groq_check', { day: day(), n: used + 1 });
+    try {
+      const f = new FormData(); f.set('file', new Blob([wav(pcm)], { type: 'audio/wav' }), 'a.wav'); f.set('model', config.groq_model); f.set('temperature', '0'); f.set('response_format', 'verbose_json');
+      const r = await fetchFn('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', redirect: 'error', headers: { authorization: `Bearer ${env.GROQ_API_KEY}` }, body: f, signal: AbortSignal.timeout(6000) });
+      if (r.status === 429) rest = Date.now() + (Number(r.headers.get('retry-after')) || 60) * 1000;
+      if (!r.ok) throw new Error(`Groq answered ${r.status}`);
+      const j = await r.json(); // noise makes Whisper repeat its hint words, and his name is one of them
+      if ((j.segments ?? []).length && j.segments.every((s) => s.no_speech_prob > 0.6 || s.avg_logprob < -1.2)) return null;
+      return String(j.text ?? '').trim() || null;
+    } catch (e) { log.warn(`always listen: ${e.message}`); return null; }
+  }
   return {
-    cloud,
+    cloud, check,
     async run(pcm) {
       const order = config.stt === 'groq' ? ['groq'] : config.stt_fallback === 'groq' ? ['local', 'groq'] : ['local'];
       let last;
