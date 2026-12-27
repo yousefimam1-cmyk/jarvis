@@ -26,7 +26,7 @@ new_release() {
   dest="$ROOT/releases/$tag"
   [ -e "$dest" ] && die "release $tag already exists, try again"
   mkdir -p "$dest"
-  tar -C "$1" --exclude=./node_modules --exclude=./data --exclude=./.env --exclude=.venv -cf - . | tar -C "$dest" -xf -
+  tar -C "$1" --exclude=./node_modules --exclude=./data --exclude=./.env --exclude=.venv -cf - . | tar -C "$dest" -xf - || { rm -rf "$dest"; die "could not copy the new code (disk full?)"; }
   chmod -R a+rX "$dest"
   echo "$tag"
 }
