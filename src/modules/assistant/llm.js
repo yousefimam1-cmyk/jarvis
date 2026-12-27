@@ -35,13 +35,14 @@ export function createLlm({ config, env, log, kv, fetchFn = fetch, now = () => D
     const list = ready(order);
     if (!list.length) throw Object.assign(new Error('no LLM is set up'), { code: 'NO_LLM' });
     let last = 'all free limits are used up for now';
-    const next = async () => { for (let n; (n = list.shift());) {
+    const stop = new AbortController();                                  // the slower of two requests is dropped when the other has answered
+    const next = async () => { for (let n; !stop.signal.aborted && (n = list.shift());) {
       const p = conf(n);
       if (!budget(n, p)) continue;
       count(n);
       try {
         const res = await fetchFn(p.url, {
-          method: 'POST', redirect: 'error', signal: AbortSignal.timeout(p.timeoutMs ?? 15_000),
+          method: 'POST', redirect: 'error', signal: AbortSignal.any([AbortSignal.timeout(p.timeoutMs ?? 15_000), stop.signal]),
           headers: { 'content-type': 'application/json', ...(p.key ? { authorization: `Bearer ${env[p.key]}` } : {}) },
           body: JSON.stringify({ model: p.model, messages, ...(p.temperature === null ? {} : { temperature: 0.4 }), max_tokens: p.maxTokens ?? 700, ...(tools?.length ? { tools, tool_choice: 'auto' } : {}), ...p.extra }),
         });
@@ -59,7 +60,7 @@ export function createLlm({ config, env, log, kv, fetchFn = fetch, now = () => D
         const text = String(msg.content ?? '').replace(/<think>[\s\S]*?(?:<\/think>|$)/g, '').trim();
         if (!text && !calls.length) { last = `${n}: empty answer`; continue; }
         return { text, calls, provider: n };
-      } catch (e) { last = `${n}: ${e.name === 'TimeoutError' ? 'too slow' : e.message}`; log.warn(last); pausedUntil.set(n, now() + 20_000); }
+      } catch (e) { if (stop.signal.aborted) return null; last = `${n}: ${e.name === 'TimeoutError' ? 'too slow' : e.message}`; log.warn(last); pausedUntil.set(n, now() + 20_000); }
     }
     return null; };
     // hedgeMs: no answer after that long -> the next one is asked as well, and the first answer wins
@@ -68,6 +69,7 @@ export function createLlm({ config, env, log, kv, fetchFn = fetch, now = () => D
       const done = (x) => { if (x || !--open) { clearTimeout(timer); ok(x); } };
       timer = setTimeout(() => { open++; next().then(done); }, hedgeMs); next().then(done);
     });
+    stop.abort();
     if (r) return r;
     throw Object.assign(new Error(last), { code: 'LLM_FAILED' });
   }
