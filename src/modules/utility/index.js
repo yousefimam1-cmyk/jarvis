@@ -3,7 +3,8 @@ import { P, S, I, U, C, B, ok, no, DENIED, QUIET, store, settings, setSetting, s
 import { getJson, mcPing } from './net.js';
 
 const DEFAULTS = { lang: 'ar', mcHost: null, mcPort: 25565, counterChannelId: null };
-let st, stopTick, env = {};
+let st, stopTick, env = {}, mine = null;
+const due = new Set();            // exact alarms; the 15 s tick is the safety net (and picks up what a restart left)
 let translateLimit = limiter(10, 60_000);
 let embedLimit = limiter(5, 60_000);
 let cmdLimit = limiter(5, 30_000);
@@ -19,17 +20,18 @@ export function parseDuration(s) {
   return ((+m[1] || 0) * 1440 + (+m[2] || 0) * 60 + (+m[3] || 0)) * 60_000;
 }
 
-function addReminder(guild, userId, channelId, ms, text) {
+function addReminder(guild, userId, channelId, ms, text, extra = {}) {
   if (st.list('remind', guild.id).filter((r) => r.user === userId).length >= 20) return null;
   const id = st.nextId('remind', guild.id);
   const at = Date.now() + ms;
-  st.put('remind', guild.id, id, { at, text: text.slice(0, 500), channelId }, userId);
+  st.put('remind', guild.id, id, { at, text: text.slice(0, 500), channelId, ...extra }, userId);
+  if (mine && ms <= 86_400_000) { const x = setTimeout(() => { due.delete(x); void tick(mine).catch((e) => mine?.log.warn(e.message)); }, ms + 20); x.unref?.(); due.add(x); }
   return { id, at };
 }
-const remindFrom = (guild, member, channel, when, text) => {
+const remindFrom = (guild, member, channel, when, text, extra) => {
   const ms = parseDuration(when);
   if (!ms || ms > 366 * 86_400_000) return no('اكتب المدة كده: 30 أو 2h30m أو 1d', 'Use 30, 2h30m or 1d.');
-  const r = addReminder(guild, member.id, channel?.id ?? null, ms, text);
+  const r = addReminder(guild, member.id, channel?.id ?? null, ms, text, extra);
   if (!r) return no('عندك تذكيرات كتير.', 'Too many reminders.');
   return ok(`هفكرك <t:${Math.floor(r.at / 1000)}:R> (#${r.id}).`, `Reminder #${r.id} set.`, { private: true });
 };
@@ -51,8 +53,11 @@ const util = (name, desc, props, required, run, opts) => action(`util.${name}`, 
 const admin = (name, desc, props, required, run, perms = [P.ManageGuild], extra = {}) => action(`admin.${name}`, desc, props, required, run, { level: 'mod', perms, ...extra });
 
 const actions = [
-  util('remind', 'فكرني', { when: S('30 أو 2h30m أو 1d'), text: S('بإيه') }, ['when', 'text'], async (a, { member, guild, channel }) => remindFrom(guild, member, channel, a.when, a.text)),
-  util('timer', 'تايمر بالدقايق', { minutes: I('دقايق', 1, 1440) }, ['minutes'], async (a, { member, guild, channel }) => remindFrom(guild, member, channel, String(a.minutes), 'التايمر خلص ⏲️')),
+  util('remind', 'فكرني', { when: S('30 أو 2h30m أو 1d'), text: S('بإيه') }, ['when', 'text'], async (a, { member, guild, channel, source }) => remindFrom(guild, member, channel, a.when, a.text, { aloud: source === 'voice' })),
+  util('timer', 'تايمر بالدقايق', { minutes: I('دقايق', 1, 1440) }, ['minutes'], async (a, { member, guild, channel }) => {
+    const r = remindFrom(guild, member, channel, String(a.minutes), 'التايمر خلص ⏲️', { timer: a.minutes });
+    return r.ok ? { ...r, say_en: `Timer set for ${a.minutes} minute${a.minutes === 1 ? '' : 's'}.` } : r;
+  }),
   util('reminders', 'تذكيراتي', {}, [], async (_a, { member, guild }) => {
     const t = st.list('remind', guild.id).filter((r) => r.user === member.id).map((r) => `#${r.id} <t:${Math.floor(r.data.at / 1000)}:R> ${r.data.text}`).join('\n') || 'مفيش.';
     return ok(t, t, { private: true });
@@ -160,10 +165,18 @@ export async function onMessage(ctx, msg) {
   if (c && cmdLimit(msg.channel.id)) await msg.channel.send({ content: c.reply, allowedMentions: QUIET }).catch(() => {});
 }
 
+/** A timer, or a reminder that was asked for by voice, is also said in the call when its owner is there with Jarvis. */
+function alarm(ctx, r) {
+  const m = ctx.client.guilds.cache.get(r.guild)?.members.cache.get(r.user); const at = ctx.voice?.current(r.guild);
+  if (!(r.data.timer || r.data.aloud) || !at || m?.voice?.channelId !== at.channelId) return;
+  const text = r.data.timer ? `your ${r.data.timer} minute timer is done.` : /[\u0600-\u06FF]/.test(r.data.text) ? 'your reminder is due. I wrote it in the chat.' : `a reminder: ${r.data.text.slice(0, 140)}`;
+  ctx.bus.emit('speech:say', { guildId: r.guild, text: `${m.displayName}, ${text}`, lang: 'en' });
+}
 export async function tick(ctx, now = Date.now()) {
   for (const r of st.list('remind')) {
     if (r.data.at > now) continue;
     st.del('remind', r.guild, r.id); // first, so a failure can never repeat forever
+    alarm(ctx, r);
     const content = `⏰ <@${r.user}> ${r.data.text}`;
     const sent = await post(ctx, r.data.channelId, { content, allowedMentions: { users: [r.user] } });
     if (!sent) await ctx.client.users.fetch(r.user).then((u) => u.send({ content, allowedMentions: QUIET })).catch(() => {});
@@ -195,7 +208,7 @@ export default {
   events: { messageCreate: onMessage },
   status: (ctx) => (ctx.env?.TRANSLATE_URL ? '' : 'الترجمة مقفولة (TRANSLATE_URL مش متظبط)'),
   async init(ctx) {
-    st = store(ctx, 'utility'); env = ctx.env ?? {};
+    st = store(ctx, 'utility'); env = ctx.env ?? {}; mine = ctx;
     translateLimit = limiter(10, 60_000); embedLimit = limiter(5, 60_000); cmdLimit = limiter(5, 30_000); counterAt.clear();
     setPrefs({
       lang: (gid, uid) => (gid && st.get('lang', gid, uid)) || (gid && cfgOf(ctx, gid).lang) || 'ar',
@@ -206,6 +219,6 @@ export default {
     if (ctx.client.isReady?.()) warm(); else ctx.client.once?.('clientReady', warm);
     stopTick = every(15_000, (now) => tick(ctx, now), ctx.log);
   },
-  async stop() { stopTick?.(); },
+  async stop() { stopTick?.(); mine = null; for (const x of due) clearTimeout(x); due.clear(); },
   async forget(userId) { st.forgetUser(userId); },
 };

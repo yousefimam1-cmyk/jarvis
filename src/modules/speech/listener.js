@@ -63,7 +63,7 @@ export function createListener({ gapMs = 700, maxMs = 12_000, armedMs = 7000, gr
     const after = at < 0 ? all : all.subarray(Math.max(0, at - (at % 2) - SEC));     // one second before: the name is removed from the text later
     if (at >= 0 && tail < SEC * 0.5) {
       if (all.length < SEC * 1.7) { p.armed = now() + armedMs; return; }      // only "Jarvis?": the next sentence is the command
-      onCommand(user, all, { afterWake: false }); return;              // "... ya Jarvis" at the end
+      onCommand(user, all, { afterWake: false, called: true }); return;              // "... ya Jarvis" at the end
     }
     onCommand(user, after, { afterWake: at >= 0, ...(open && { open }) });
   }

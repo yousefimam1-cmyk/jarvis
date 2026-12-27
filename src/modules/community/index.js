@@ -1,5 +1,6 @@
 import { GatewayIntentBits as G, ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, Partials } from 'discord.js';
 import { randomInt } from 'node:crypto';
+import { FIRST } from '../memory/index.js';
 import { P, S, I, B, U, C, R, ok, no, DENIED, QUIET, store, settings, setSetting, limiter, findMember, findChannel, findRole, safeRole, has, isOwner, action, command, every, post, textChannel } from '../utility/lib.js';
 
 const DEFAULTS = { welcomeChannelId: null, welcomeText: 'نورت يا {user}! 👋', autoRoles: [], starChannelId: null, starThreshold: 3, suggestChannelId: null, birthdayChannelId: null };
@@ -110,7 +111,9 @@ const actions = [
     const t = top.map((r, i) => `${i + 1}. <@${r.user}> — ${r.data.count}`).join('\n') || 'لسه مفيش.';
     return ok(t, t);
   }),
-  social('remember', 'احفظ جملة للذكرى', { quote: S('الجملة'), who: U('مين قالها') }, ['quote'], async (a, { member, guild }) => {
+  social('remember', 'احفظ جملة للذكرى', { quote: S('الجملة'), who: U('مين قالها') }, ['quote'], async (a, { member, guild, channel, source }, ctx) => {
+    // "remember that my main is Jinx" is about the speaker: private memory, not the public quotes
+    if (source !== 'slash' && !a.who && FIRST.test(a.quote) && ctx.actions?.has('memory.remember')) return ctx.actions.invoke('memory.remember', { text: a.quote }, { member, guild, channel, source });
     const id = st.nextId('quote', guild.id);
     const who = a.who ? findMember(guild, a.who)?.id : null;
     st.put('quote', guild.id, id, { quote: a.quote.slice(0, 500), by: member.id, who }, who ?? member.id);

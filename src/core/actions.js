@@ -5,7 +5,7 @@ import { validate } from './schema.js';
 import { langOf } from './lang.js';
 import { LEVELS } from './permissions.js';
 
-export function createActions({ can, confirm, i18n, log, moduleCtx }) {
+export function createActions({ can, confirm, i18n, log, moduleCtx, bus }) {
   const map = new Map();
   const t = i18n.for('core');
   const fail = (code, key, vars) => ({ ok: false, code, say_ar: t(key, vars, 'ar'), say_en: t(key, vars, 'en') });
@@ -46,6 +46,7 @@ export function createActions({ can, confirm, i18n, log, moduleCtx }) {
       }
       const r = await action.run(args ?? {}, { member: who, guild, channel, interaction, source }, moduleCtx(action.module));
       log.info(`action ${name} by ${member.id} (${source}): ${r?.ok === false ? 'failed' : 'ok'}`);
+      bus?.emit('action', { name, ok: r?.ok !== false, guildId: guild.id, userId: member.id, source });
       return { ok: true, say_ar: t('done', {}, 'ar'), say_en: t('done', {}, 'en'), ...r };
     } catch (e) {
       log.error(`action ${name} failed:`, e);

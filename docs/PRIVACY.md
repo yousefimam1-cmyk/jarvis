@@ -8,6 +8,8 @@
 **الأوامر الصوتية (لو متشغلة)**
 - محتاجة موافقة منفصلة. الصوت مبيتحفظش خالص. ممكن يتسجل نص الأمر اللي اتقال لـ Jarvis بس.
 - على السيرفر الصغير: السيرفر بيستنى كلمة «جارفيس» بس. بعد ما يسمعها، صوت الأمر ده لوحده (8 ثواني بالكتير، من نفس الشخص) بيتبعت لشركة Groq تحوله لكلام مكتوب. قبل كلمة «جارفيس» مفيش أي صوت بيتبعت، إلا لو الشخص نفسه اختار «always» (`/listen always:true`، وهي شغالة لصاحب السيرفر، وبتتقفل بـ `/listen always:false`): ساعتها كل جملة منه بتتبعت لـGroq يدور على الاسم فيها، ولو مش موجود بتترمي فورًا. وبعد أي رد، جملة نفس الشخص اللي بعدها خلال 8 ثواني بتتبعت من غير الاسم. ولما يدخل روم بيبدأ يسمع لوحده، بس للي وافق، و`[LISTEN]` بيبقى في اسمه. ممكن الكلمة تتسمع غلط، وساعتها الجملة دي هي اللي بتتبعت. اللي بيحصل عند Groq بيخضع لسياسة الخصوصية بتاعتهم.
+- في ألعاب الروم (`/party`): طول ما فيه سؤال مفتوح (حوالي 20 ثانية بالكتير)، الجملة الجاية من كل واحد وافق على الأوامر الصوتية بتتبعت لـGroq من غير ما يقول «جارفيس». اللعبة بتقول ده في الشات أول ما تبدأ، و«stop the game» بتوقفها.
+- `/memory`: بيحفظ بس اللي تطلب منه يفتكره عنك، وانت بس اللي تشوفه وتمسحه. باسوردات وأرقام كروت وبطاقات وتليفونات مرفوضة. وممكن يتبعت للموديل لما Jarvis يرد عليك.
 
 **الرسايل والسيرفر**
 - Jarvis بيقرا الرسايل عشان الحماية والألعاب والتيكتات.
@@ -40,6 +42,8 @@
 **Voice commands (if switched on)**
 - Need their own consent. Audio is never saved. Only the text of a command addressed to Jarvis may be logged.
 - On the small server: the server only waits for the word "Jarvis". After hearing it, the sound of that one command (at most 8 seconds, from that person) is sent to Groq to be turned into text. Nothing is sent before the word, unless that person chose "always" (`/listen always:true`; the owner has it on, `/listen always:false` turns it off): then each of their sentences is sent to Groq to look for the name, and dropped at once when it is not there. After an answer, the same person's next sentence within 8 seconds is sent too, without the name. When he joins a voice channel he starts listening by himself, but only to people who said yes, and `[LISTEN]` is in his name. The word can be heard by mistake, and then that sentence is sent. What Groq does with it is covered by Groq's own privacy policy.
+- During a party game (`/party`) that somebody in the room started, answers need no "Jarvis": while a question is open (at most about 20 seconds), the next sentence of each person who allowed voice commands is sent to Groq too, two tries per person in most games. The game says so in the chat when it starts, and it ends with the question or with "stop the game".
+- `/memory` keeps only what you ask Jarvis to remember about yourself. Only you can list or delete it, passwords and numbers of cards, IDs or phones are refused, and it is used when Jarvis answers you (so it can go to the language model then).
 
 **Messages and server features**
 - Jarvis reads messages for moderation, games and tickets.

@@ -41,7 +41,7 @@ export function createCore({ client, config, db, log, voice: makeVoice, getEnv =
   const { confirm, onButton: onConfirm } = createConfirm({ i18n, timeoutMs: confirmTimeoutMs });
   const consent = createConsent({ db, i18n, bus, log: log.child('consent') });
   const mods = new Map();        // name -> { name, def, ctx, state:'on'|'off'|'failed', reason }
-  const actions = createActions({ can, confirm, i18n, log, moduleCtx: (name) => mods.get(name)?.ctx });
+  const actions = createActions({ can, confirm, i18n, log, moduleCtx: (name) => mods.get(name)?.ctx, bus });
   const core = { client, db, bus, i18n, can, confirm, consent, actions, mods, config, log };
   core.voice = makeVoice(core);
   const base = { client, db, voice: core.voice, bus, actions, can, confirm, consent, appConfig: config };

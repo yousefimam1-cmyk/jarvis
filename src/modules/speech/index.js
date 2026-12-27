@@ -100,7 +100,7 @@ async function open(ctx, channel, textChannel, auto) {
     onWake: () => { ctx.log.info('wake word heard'); called(); },
     // talking turns the music down, for 6 seconds at most: music that leaks into a microphone must not hold it down
     onTalk: () => { const n = Date.now(); if (n - talk.last > 2500) talk.from = n; talk.last = n; if (ctx.config.duck_on_talk && n - talk.from < 6000) ctx.voice.duck?.(guildId, 1200); },
-    onCommand: (u, pcm, o) => void command(ctx, guildId, u, pcm, o?.open),
+    onCommand: (u, pcm, o) => void command(ctx, guildId, u, pcm, o?.open, o?.called ?? o?.afterWake),
   });
   const beat = setInterval(() => { const h = L.heard(); if (h.seconds) ctx.log.info(`last minute: ${h.seconds} s of sound, loudest ${h.peak}, music ${ctx.voice.current(guildId)?.playing ? 'on' : 'off'}`); }, 60_000); beat.unref?.();
   const seen = new Set();
@@ -128,9 +128,10 @@ async function missed(ctx, guildId, userId, pcm, called) {
   ctx.log.info(`name found in the text, the wake word model missed it (${Date.now() - t0} ms)`); called();
   if (!text) { room.L.arm(userId); return; }
   ctx.log.info(`heard a command from ${userId} (${text.length} letters)`);
-  ctx.bus.emit('speech:command', { guildId, userId, channelId: room.channelId, text, t: { end: t0 - (ctx.config.gap_ms ?? 0) - (ctx.config.grace_ms ?? 0), stt: Date.now() - t0 }, ...(open && { open }) });
+  heard(ctx, { guildId, userId, channelId: room.channelId, text, woke: !open, t: { end: t0 - (ctx.config.gap_ms ?? 0) - (ctx.config.grace_ms ?? 0), stt: Date.now() - t0 }, ...(open && { open }) });
 }
-async function command(ctx, guildId, userId, pcm, open = false) {
+function heard(ctx, e) { ctx.bus.emit('speech:heard', e); if (!e.taken) ctx.bus.emit('speech:command', e); } // a running voice game may take it (e.taken)
+async function command(ctx, guildId, userId, pcm, open = false, woke = true) {
   const st = S.get(ctx); const room = st.rooms.get(guildId);
   if (!room || !st.limit(userId)) return;
   const t0 = Date.now(); const t = { end: t0 - (ctx.config.gap_ms ?? 0), stt: 0 };
@@ -144,7 +145,7 @@ async function command(ctx, guildId, userId, pcm, open = false) {
   }
   if (text === null) { void speak(ctx, guildId, ctx.t('unclear', {}, 'en'), { lang: 'en', profile: ctx.config.profile }); return; }
   ctx.log.info(`heard a command from ${userId} (${text.length} letters)`);
-  ctx.bus.emit('speech:command', { guildId, userId, channelId: room.channelId, text, t, ...(open && { open }) });
+  heard(ctx, { guildId, userId, channelId: room.channelId, text, t, woke: Boolean(woke), ...(open && { open }) });   // woke: his name was in it
 }
 
 /* ---------- commands ---------- */
@@ -276,6 +277,10 @@ export default {
         if (said && r.userId && room && /[?\u061F]\s*$/.test(r.text)) { room.L.arm(r.userId, 12_000); ctx.log.info('asked something, listening for the answer'); }
         else if (said && r.userId && room && c.follow_ms > 0) room.L.arm(r.userId, r.via === 'local' ? Math.min(5000, c.follow_ms) : c.follow_ms, true);
       } if ((!said || said === 'partial') && st.worker.lite && r.source === 'voice') return writeReply(ctx, r); }); });
+    // for other modules: say a line in the call; hear the next sentence of these people without the name (ms 0 = stop); be quiet
+    ctx.bus.on('speech:say', ({ guildId, text, lang = 'en', done }) => void speak(ctx, guildId, text, { lang, profile: c.profile, cache: false }).then((said) => done?.(said)));
+    ctx.bus.on('speech:arm', ({ guildId, userIds, ms }) => { const r = st.rooms.get(guildId); if (r) for (const u of userIds) if (ctx.consent.has(u, 'listen')) r.L.arm(u, ms); });
+    ctx.bus.on('speech:hush', ({ guildId }) => hush(ctx, guildId));
     ctx.bus.on('consent', ({ userId, kind, yes }) => { if (kind === 'listen' && !yes) for (const r of st.rooms.values()) r.L.drop(userId); });
     ctx.bus.on('voice:sign-lost', ({ guildId }) => void stopListening(ctx, guildId));
     ctx.bus.on('voice:up', ({ guildId, first }) => {

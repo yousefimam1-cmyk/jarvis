@@ -160,8 +160,8 @@ function addOption(sub, key, p, required) {
   if (p.format === 'channel') return sub.addChannelOption(set);
   if (p.format === 'role') return sub.addRoleOption(set);
   if (p.type === 'boolean') return sub.addBooleanOption(set);
-  if (p.type === 'integer') {
-    return sub.addIntegerOption((o) => {
+  if (p.type === 'integer' || p.type === 'number') {
+    return sub[p.type === 'integer' ? 'addIntegerOption' : 'addNumberOption']((o) => {
       set(o);
       if (p.minimum != null) o.setMinValue(p.minimum);
       if (p.maximum != null) o.setMaxValue(p.maximum);
@@ -177,6 +177,7 @@ function readOption(o, key, p) {
   if (p.format === 'role') return o.getRole(key)?.id;
   if (p.type === 'boolean') return o.getBoolean(key);
   if (p.type === 'integer') return o.getInteger(key);
+  if (p.type === 'number') return o.getNumber(key);
   return o.getString(key);
 }
 
