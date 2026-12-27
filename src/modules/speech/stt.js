@@ -8,6 +8,8 @@ export function speechIn(j) {
   const seg = j?.segments ?? [];
   return seg.length && seg.every((s) => s.no_speech_prob > 0.6 || s.avg_logprob < -1.2) ? '' : String(j?.text ?? '').trim();
 }
+/** The hint for the name check. With the full hint words Whisper turned noise into "Jarvis, play, skip, volume". */
+export const NAME_ONLY = 'Jarvis.';
 export function createStt({ config, env, worker, log, kv, fetchFn = fetch }) {
   const day = () => new Date().toISOString().slice(0, 10);
   const paused = new Map();                                            // model -> until when; each model has its own limit at Groq
@@ -42,7 +44,7 @@ export function createStt({ config, env, worker, log, kv, fetchFn = fetch }) {
     if (cloud() || n < rest || n < (paused.get(config.groq_model) ?? 0) || recent.length >= (config.always_per_minute ?? 12) || used >= (config.always_per_day ?? 1200)) return null;
     recent.push(n); kv.set('groq_check', { day: day(), n: used + 1 });
     try {
-      const r = await send(pcm, config.groq_model, 6000);
+      const r = await send(pcm, config.groq_model, 6000, { prompt: NAME_ONLY });
       if (r.status === 429) rest = Date.now() + (Number(r.headers.get('retry-after')) || 60) * 1000;
       if (!r.ok) throw new Error(`Groq answered ${r.status}`);
       return speechIn(await r.json()) || null;

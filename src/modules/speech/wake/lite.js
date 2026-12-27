@@ -5,6 +5,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
+import { NAME_ONLY } from '../stt.js';
 import { createPrerendered } from '../prerendered.js';
 
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -121,6 +122,7 @@ export function useWakeLite(ctx, { dataDir, onWake, ...more }) {
   c.fetchFn = async (url, init) => {
     if (String(url).includes('/audio/transcriptions') && init?.body?.set) {
       if (language === 'auto') init.body.delete('language'); else init.body.set('language', language);
+      if (init.body.get('prompt') === NAME_ONLY) return send(url, init);
       hint ??= await sttPrompt(more.glossary);
       const live = await import('../../assistant/autocorrect.js').then((m) => m.liveHint(), () => ''); // the words most likely right now
       init.body.set('prompt', live || hint);

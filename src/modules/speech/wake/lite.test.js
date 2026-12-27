@@ -50,6 +50,7 @@ test('small-server settings: cloud speech, 8 seconds at most, language detected,
   const body = new FormData(); body.set('language', 'ar'); body.set('prompt', 'x');
   await config.fetchFn('https://api.groq.com/openai/v1/audio/transcriptions', { body });
   assert.equal(body.get('language'), null); assert.equal(body.get('prompt'), 'clutch ace');
+  const name = new FormData(); name.set('prompt', 'Jarvis.'); await config.fetchFn('https://api.groq.com/openai/v1/audio/transcriptions', { body: name }); assert.equal(name.get('prompt'), 'Jarvis.', 'the name check keeps its own hint');
   assert.equal(await sttPrompt(async () => { throw new Error('none'); }), PROMPT);
   const off = { max_seconds: 8, cache_mb: 50 }; useWakeLite({ config: off, appConfig: { modules: { speech: { cloud_audio: false } } }, log: silent() }, { dataDir: '/x' });
   assert.equal(off.cloud_audio, false);
