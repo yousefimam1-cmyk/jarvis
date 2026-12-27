@@ -67,3 +67,8 @@ test('a spoken answer plays the stream itself, and the times are logged', async 
 test('stations by voice: a short answer that can be read', async () => {
   const r = await music.actions.find((a) => a.name === 'music.stations').run({}, { source: 'voice' }); assert.equal(latinOnly(r.say_en), r.say_en); assert.ok(r.say_en.length < 190); assert.match(r.say_en, /stations/);
 });
+
+test('a voice service that does not answer is given up quickly and rested, so the backup voice can speak', async () => {
+  let n = 0; const kv = new Map(); const make = createCloudVoice({ config: { cloud_voice_wait_ms: 30 }, env: { GROQ_API_KEY: 'k' }, log: { warn() {} }, kv: { get: (k) => kv.get(k), set: (k, v) => kv.set(k, v) }, fetchFn: (_u, { signal }) => { n++; return new Promise((_ok, no) => { signal.addEventListener('abort', () => no(signal.reason)); }); } });
+  const t = Date.now(); assert.equal(await make('Hello there.'), null); assert.ok(Date.now() - t < 2000); assert.equal(await make('Hello again.'), null); assert.equal(n, 1);
+});

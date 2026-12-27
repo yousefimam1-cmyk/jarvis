@@ -30,7 +30,7 @@ export function createStt({ config, env, worker, log, kv, fetchFn = fetch }) {
   let recent = [], rest = 0;
   async function check(pcm) {
     const n = Date.now(); recent = recent.filter((x) => n - x < 60_000); const u = kv.get('groq_check'); const used = u?.day === day() ? u.n : 0;
-    if (cloud() || n < rest || n < paused || recent.length >= (config.always_per_minute ?? 12) || used >= (config.always_per_day ?? 1200)) return null;
+    if (cloud() || n < rest || n < (paused.get(config.groq_model) ?? 0) || recent.length >= (config.always_per_minute ?? 12) || used >= (config.always_per_day ?? 1200)) return null;
     recent.push(n); kv.set('groq_check', { day: day(), n: used + 1 });
     try {
       const f = new FormData(); f.set('file', new Blob([wav(pcm)], { type: 'audio/wav' }), 'a.wav'); f.set('model', config.groq_model); f.set('temperature', '0'); f.set('response_format', 'verbose_json');

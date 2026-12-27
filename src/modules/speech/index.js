@@ -80,6 +80,13 @@ async function startListening(ctx, channel, textChannel, auto = false) {
   const p = open(ctx, channel, textChannel, auto).finally(() => st.starting.delete(guildId));
   st.starting.set(guildId, p); return p;
 }
+/** Listening starts by itself when he is in a room with somebody who said yes, unless it was switched off for this call. */
+function autoListen(ctx, guildId) {
+  const st = S.get(ctx); if (ctx.config.auto_listen === false || st.quiet.has(guildId) || st.rooms.has(guildId) || st.starting.has(guildId)) return;
+  const here = ctx.voice.current(guildId), channel = ctx.client.guilds.cache.get(guildId)?.channels.cache.get(here?.channelId);
+  if (!channel || here.owners.includes('speech') || here.owners.includes('speech-say') || !humans(channel.guild, channel.id).some((m) => ctx.consent.has(m.id, 'listen'))) return;
+  void startListening(ctx, channel, null, true).then((bad) => ctx.log.info(bad ? `could not start listening by myself: ${bad[0]}` : 'listening, started by myself')).catch((e) => ctx.log.warn(`auto listen: ${e.message}`));
+}
 /** Every sentence of this person is checked for the name. Off, unless they chose it; the owner has it on from the start. */
 const always = (ctx, guild, u) => { const v = S.get(ctx).kv.get(`always:${u}`); return v ?? ctx.can(guild.members.cache.get(u), 'owner'); };
 async function open(ctx, channel, textChannel, auto) {
@@ -265,7 +272,8 @@ export default {
   events: {
     messageCreate: onMessage,
     async voiceStateUpdate(ctx, old, now) {
-      const guild = now.guild ?? old.guild; const r = S.get(ctx).rooms.get(guild.id); if (!r || now.id === ctx.client.user?.id) return;
+      const guild = now.guild ?? old.guild; const r = S.get(ctx).rooms.get(guild.id); if (now.id === ctx.client.user?.id) return;
+      if (!r) { if (now.channelId && now.channelId !== old.channelId && ctx.consent.has(now.id, 'listen')) autoListen(ctx, guild.id); return; }   // came in later, while music was already on
       if (old.channelId === r.channelId && now.channelId !== r.channelId) { r.L.drop(now.id); if (!humans(guild, r.channelId).length) await stopListening(ctx, guild.id); }
       if (now.channelId === r.channelId && old.channelId !== r.channelId && !now.member?.user?.bot && ctx.consent.state(now.id, 'listen') === null) await askConsent(ctx, guild.channels.cache.get(r.channelId), [now.id]).catch((e) => ctx.log.warn(`could not ask for consent: ${e.message}`));
     },
@@ -297,12 +305,7 @@ export default {
     ctx.bus.on('speech:hush', ({ guildId }) => hush(ctx, guildId));
     ctx.bus.on('consent', ({ userId, kind, yes }) => { if (kind === 'listen' && !yes) for (const r of st.rooms.values()) r.L.drop(userId); });
     ctx.bus.on('voice:sign-lost', ({ guildId }) => void stopListening(ctx, guildId));
-    ctx.bus.on('voice:up', ({ guildId, first }) => {
-      if (!first || c.auto_listen === false || st.quiet.has(guildId) || st.rooms.has(guildId) || st.starting.has(guildId)) return;
-      const here = ctx.voice.current(guildId), channel = ctx.client.guilds.cache.get(guildId)?.channels.cache.get(here?.channelId);
-      if (!channel || here.owners.includes('speech') || here.owners.includes('speech-say') || !humans(channel.guild, channel.id).some((m) => ctx.consent.has(m.id, 'listen'))) return;
-      void startListening(ctx, channel, null, true).then((bad) => ctx.log.info(bad ? `could not start listening by myself: ${bad[0]}` : 'listening, started by myself')).catch((e) => ctx.log.warn(`auto listen: ${e.message}`));
-    });
+    ctx.bus.on('voice:up', ({ guildId, first }) => { if (first) autoListen(ctx, guildId); });
     ctx.bus.on('voice:left', ({ guildId }) => st.quiet.delete(guildId));
     ctx.bus.on('voice:left', ({ guildId }) => void stopListening(ctx, guildId, false));
     ctx.bus.on('voice:down', ({ guildId }) => hush(ctx, guildId));
@@ -315,6 +318,6 @@ export default {
     const py = c.worker || pythonOf(c) ? (st.worker.running ? `wake ${f.wake ? 'on' : 'off'}, stt ${f.stt ?? st.stt.cloud() ?? 'groq'}, voice ${f.tts ?? 'off'}` : 'ready') : 'off: run workers/speech/setup.sh';
     return `${py} · ElevenLabs: ${st.maker.elevenOff() ?? `${st.maker.used()}/${c.elevenlabs.monthly_chars}`}`;
   },
-  async forget(userId, ctx) { const st = S.get(ctx); st.kv.delete(`read:${userId}`); st.kv.delete(`always:${userId}`); const names = st.kv.get('names') ?? {}; if (names[userId]) { delete names[userId]; st.kv.set('names', names); void st.worker.teach?.(Object.values(names).flat()); } for (const r of st.rooms.values()) r.L.drop(userId); },
+  async forget(userId, ctx) { const st = S.get(ctx); st.kv.delete(`read:${userId}`); st.kv.delete(`always:${userId}`); const names = st.kv.get('names') ?? {}; if (names[userId]) { delete names[userId]; st.kv.set('names', names); void st.worker.teach?.(Object.values(names).flat()); } for (const r of st.rooms.values()) { r.L.drop(userId); r.every.delete(userId); } },
 };
 export { speak, startListening, stopListening };

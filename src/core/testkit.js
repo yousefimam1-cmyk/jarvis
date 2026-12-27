@@ -118,6 +118,7 @@ function fakeVoice({ consent, bus }) {
   const v = {
     calls: [], signs: new Set(), failJoin: false, failSign: false,
     async join(channel, owner) { if (v.failJoin) throw Object.assign(new Error('no voice'), { code: 'NOT_READY' }); v.calls.push(['join', channel.id, owner]); const s = at.get(channel.guild.id) ?? { guildId: channel.guild.id, owners: [] }; s.channelId = channel.id; s.ready = true; s.playing = false; if (!s.owners.includes(owner)) s.owners.push(owner); at.set(channel.guild.id, s); return { ...s }; },
+    kick(g) { v.calls.push(['kick', g]); const s = at.get(g); if (!s) return false; at.delete(g); bus.emit('voice:left', { guildId: g, channelId: s.channelId, reason: 'kicked' }); return true; },
     leave(g, owner) { v.calls.push(['leave', g, owner]); const s = at.get(g); if (!s) return false; s.owners = s.owners.filter((o) => o !== owner); if (s.owners.length) return false; at.delete(g); bus.emit('voice:left', { guildId: g, channelId: s.channelId, reason: 'left' }); return true; },
     current: (g) => (at.has(g) ? { ...at.get(g) } : null),
     /** The fake does not read the stream. End it yourself: handle.finish(). */

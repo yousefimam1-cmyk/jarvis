@@ -7,7 +7,7 @@ import { createTestBot, fakeMessage, fakeMember } from '../../core/testkit.js';
 import { createListener, to16k } from './listener.js';
 import { createVoiceMaker, speakable, arabicNumber } from './say.js';
 import { createStt, wav } from './stt.js';
-import mod, { dropName } from './index.js';
+import mod, { dropName, startListening } from './index.js';
 
 const tick = (ms = 20) => new Promise((r) => { setTimeout(r, ms); });
 const pcm48 = (sec) => Buffer.alloc(Math.round(sec * 192000));
@@ -60,7 +60,7 @@ test('cloud speech to text needs the key AND the owner\'s switch', async () => {
 
 async function bot(features = { wake: true, stt: 'midad', tts: 'supertonic' }) {
   const w = { features, fed: [], said: [], running: true, async start() { return features; }, feed(k) { w.fed.push(k); return true; }, reset() {}, async stt() { return { text: 'جافيز شغل ام كلثوم' }; }, async tts(o) { w.said.push(o); return { data: Buffer.alloc(400), rate: 44100, ms: 1 }; }, stop() {} };
-  const b = await createTestBot({ modules: [mod], config: { modules: { speech: { worker: w, toPcm: async (x) => x, effect: 'none' } } } }); b.w = w; b.owner.voice.channelId = b.room.id; b.member.voice.channelId = b.room.id; return b;
+  const b = await createTestBot({ modules: [mod], config: { modules: { speech: { worker: (o) => { w.wake = o.onWake; return w; }, toPcm: async (x) => x, effect: 'none' } } } }); b.w = w; b.owner.voice.channelId = b.room.id; b.member.voice.channelId = b.room.id; return b;
 }
 test('/listen: asks people, shows the sign, hears only who said yes; "no" stops at once; empty room ends it', async () => {
   const b = await bot(); const i = await b.slash('listen', { on: true }); assert.match(i.text, /سامع/); assert.ok(b.voice.signs.has('LISTEN'));
@@ -126,4 +126,49 @@ test('he starts listening by himself when he joins and somebody said yes; /liste
   const b = await bot(); await b.voice.join(b.room, 'music'); b.ctx.bus.emit('voice:up', { guildId: b.guild.id, first: true }); await tick(); await tick(); assert.ok(!b.voice.signs.has('LISTEN'), 'nobody said yes');
   b.consent.set(b.member.id, 'listen', true); b.ctx.bus.emit('voice:up', { guildId: b.guild.id, first: true }); await tick(); await tick(); await tick(); assert.ok(b.voice.signs.has('LISTEN'));
   await b.slash('listen', { on: false }); assert.ok(!b.voice.signs.has('LISTEN')); b.ctx.bus.emit('voice:up', { guildId: b.guild.id, first: true }); await tick(); await tick(); await tick(); assert.ok(!b.voice.signs.has('LISTEN')); await b.stop();
+});
+
+test('listener: an answer that starts in time is taken, also when it ends after the time', async () => {
+  const { L, cmds } = rig({ graceMs: 40 }); L.arm('a', 60); for (let i = 0; i < 6; i++) { talk(L, 'a', 0.2); await tick(20); } await tick(150); assert.equal(cmds().length, 1);
+  talk(L, 'a', 1); await tick(150); assert.equal(cmds().length, 1, 'only that one'); L.stop();
+});
+test('always: somebody who talks without a break is checked part by part; no silence is pushed in and nothing piles up', async () => {
+  const loud = Buffer.alloc(3840); for (let i = 0; i < 3840; i += 2) loud.writeInt16LE(i % 64 < 32 ? 6000 : -6000, i);
+  const miss = []; const { L, log, cmds } = rig({ maxMs: 2000, keep: () => true, onMissed: (_u, b) => miss.push(b.length / 32000) });
+  for (let i = 0; i < 500; i++) L.packet('a', loud); assert.equal(miss.length, 5); assert.ok(miss.every((s) => Math.abs(s - 2) < 0.05)); assert.ok(L.held() < 32000 * 2);
+  const fed = log.filter((x) => x[0] === 'feed').reduce((a, x) => a + x[2], 0) / 32000; assert.ok(fed <= 10.1, `${fed} s given to the engine for 10 s of talking`);
+  L.wake('a', 10 * 16000); for (let i = 0; i < 40; i++) L.packet('a', loud); await tick(90); assert.equal(cmds().length, 1, 'the name is still found by the engine afterwards'); L.stop();
+});
+test('speech to text: the other model is asked after a 429, a 500 or no answer, not after a refused key', async () => {
+  for (const [first, calls] of [[() => new Response('', { status: 429 }), 2], [() => new Response('', { status: 500 }), 2], [() => { throw new Error('timeout'); }, 2], [() => new Response('', { status: 401 }), 1]]) {
+    const models = []; const s = createStt({ config: { stt: 'groq', cloud_audio: true, groq_per_day: 9, groq_model: 'a', groq_backup_model: 'b' }, env: { GROQ_API_KEY: 'k' }, worker: {}, log: { warn() {} }, kv: { get() {}, set() {} }, fetchFn: async (_u, o) => { models.push(o.body.get('model')); return models.length === 1 ? first() : new Response('{"text":"ok"}'); } });
+    if (calls === 2) assert.equal(await s.run(Buffer.alloc(10)), 'ok'); else await assert.rejects(s.run(Buffer.alloc(10))); assert.deepEqual(models, ['a', 'b'].slice(0, calls));
+  }
+});
+test('two /listen at once make one listener; another room is told that he is busy', async () => {
+  const b = await bot(); let n = 0; const real = b.voice.onUserOpus; b.voice.onUserOpus = (...a) => { n++; return real(...a); };
+  await Promise.all([b.slash('listen', { on: true }), b.slash('listen', { on: true })]); assert.equal(n, 1);
+  assert.deepEqual(await startListening(b.ctx, { id: 'other', guild: b.guild }), ['busy']); await b.stop();
+});
+test('kicked while /listen was starting: he does not believe that he still listens', async () => {
+  const b = await bot(); const sign = b.voice.sign; b.voice.sign = async (g, tag, on) => { await sign(g, tag, on); if (on) b.voice.kick(g); };
+  await b.slash('listen', { on: true }); assert.ok(!b.voice.signs.has('LISTEN')); b.voice.sign = sign; assert.match((await b.slash('listen', { on: true })).text, /سامع/); assert.ok(b.voice.current(b.guild.id)); await b.stop();
+});
+test('a crashed wake word engine is started again by the next sound', async () => {
+  const b = await bot(); b.w.lite = true; await b.slash('listen', { on: true }); b.consent.set(b.member.id, 'listen', true); let starts = 0; b.w.start = async () => { starts++; b.w.running = true; return b.w.features; }; b.w.running = false;
+  const { createEncoder } = await import('../../core/opus.js'); const enc = createEncoder(); const p = enc.encode(Buffer.alloc(3840)); enc.close(); for (let k = 0; k < 40; k++) b.voice.speak(b.member.id, p); assert.equal(starts, 1); await b.stop();
+});
+test('failed speech to text is said aloud', async () => {
+  const b = await bot(); b.w.stt = async () => { throw new Error('down'); }; await b.slash('listen', { on: true }); b.consent.set(b.member.id, 'listen', true);
+  const { createEncoder } = await import('../../core/opus.js'); const enc = createEncoder(); const p = enc.encode(Buffer.alloc(3840)); enc.close(); const st = b.w; for (let k = 0; k < 100; k++) b.voice.speak(b.member.id, p);
+  st.wake(`${b.guild.id}:${b.member.id}`, 8000); await tick(900); assert.match(st.said[0].text, /hearing service/); await b.stop();
+});
+test('somebody who said yes comes in while music is already on: he starts listening', async () => {
+  const b = await bot(); b.consent.set(b.member.id, 'listen', true); b.member.voice.channelId = null; await b.voice.join(b.room, 'music'); b.member.voice.channelId = b.room.id;
+  await b.event('voiceStateUpdate', { channelId: null, guild: b.guild, id: b.member.id }, { id: b.member.id, guild: b.guild, channelId: b.room.id, member: b.member }); await tick(); await tick(); assert.ok(b.voice.signs.has('LISTEN')); await b.stop();
+});
+test('interrupted before the answer was spoken: he does not talk over the person with "I wrote the answer"', async () => {
+  const b = await bot(); await b.slash('listen', { on: true }); const texts = []; let go; b.w.tts = (o) => { texts.push(o.text); return new Promise((ok) => { go = () => ok({ data: Buffer.alloc(400), rate: 44100, ms: 1 }); }); };
+  b.ctx.bus.emit('assistant:reply', { source: 'voice', text: 'One moment sir', guildId: b.guild.id, userId: b.member.id, channelId: b.room.id }); await tick(); b.ctx.bus.emit('voice:down', { guildId: b.guild.id }); go(); await tick(40);
+  assert.deepEqual(texts, ['One moment sir']); await b.stop();
 });

@@ -103,3 +103,23 @@ test('disconnected by a person in any way Discord reports it: Jarvis stays out; 
   assert.equal(r.voice.current(r.guild.id), null); assert.equal(r.events.at(-1), 'left:kicked'); await sleep(300); assert.equal(r.conns.length, n);
   await r.voice.join(r.room, 'x'); assert.equal(r.voice.kick(r.guild.id), true); assert.equal(r.voice.current(r.guild.id), null); assert.equal(r.voice.kick(r.guild.id), false);
 });
+
+const wired = (c) => Object.assign(c, { prepareAudioPacket() {}, dispatchAudio() {}, setSpeaking() {}, onSubscriptionRemoved() {}, subscribe(p) { this.player = p; } });
+test('kick: Jarvis leaves even when a module fails while its sound ends', async () => {
+  const r = rig(); await r.voice.join(r.room, 'music'); const h = r.voice.play(r.guild.id, new PassThrough(), { kind: 'music' }); h.on('end', () => { throw new Error('bug in a module'); });
+  assert.equal(r.voice.kick(r.guild.id), true); assert.equal(r.conns[0].state.status, 'destroyed'); assert.equal(r.events.at(-1), 'left:kicked');
+});
+test('the sound goes on after the player gave up', async () => {
+  const r = rig(); await r.voice.join(r.room, 'music'); const c = wired(r.conns[0]); const song = new PassThrough(); song.write(pcm(5000, 20));
+  const h = r.voice.play(r.guild.id, song, { kind: 'music' }); const sub = c.player.subscribe(c); await sleep(150); const at = h.positionMs; assert.ok(at > 0);
+  c.player.stop(true); song.write(pcm(5000, 60)); await sleep(700); assert.ok(h.positionMs > at + 200, `${at} -> ${h.positionMs}`); sub.unsubscribe(); r.voice.stop();
+});
+test('mixer: a voice that never sends anything is given up, so the next answer is heard; waiting music is not', async () => {
+  const m = new Mixer(); let why; const music = m.add(new PassThrough(), { kind: 'music' }); m.add(new PassThrough(), { kind: 'tts' }).on('end', (x) => { why = x; }); m.add(Readable.from([pcm(700, 5)]), { kind: 'tts' }); await sleep(5);
+  for (let i = 0; i < 602; i++) m.frame(); assert.equal(why, 'stalled'); assert.ok((await run(m, 5)).includes(700)); assert.equal(music.ended, false); m.stopAll();
+});
+test('join() during a long reconnect does not throw out who was already there', async () => {
+  const r = rig(); await r.voice.join(r.room, 'music'); r.up.on = false; r.conns[0].set('signalling');
+  await assert.rejects(r.voice.join(r.room, 'music'), { code: 'NOT_READY' }); assert.deepEqual(r.voice.current(r.guild.id).owners, ['music']);
+  await assert.rejects(r.voice.join(r.room, 'new'), { code: 'NOT_READY' }); assert.deepEqual(r.voice.current(r.guild.id).owners, ['music']); r.voice.stop();
+});

@@ -39,7 +39,11 @@ export function createListener({ gapMs = 700, maxMs = 12_000, armedMs = 7000, gr
     // nobody called: keep only the last 3 seconds
     if (p.wakeAt < 0 && !mine(p) && !keep?.(user)) while (p.bytes > SEC * 3 && p.parts.length > 1) { const n = p.parts.shift().length; p.bytes -= n; p.base += n; }
     clearTimeout(p.timer); p.timer = setTimeout(() => end(user), gapMs); p.timer.unref?.();
-    if (p.bytes >= SEC * maxMs / 1000) end(user);
+    if (p.bytes < SEC * maxMs / 1000) return;
+    if (p.wakeAt >= 0 || mine(p)) { end(user); return; }
+    // keep(), and still talking: look at this part and go on. end() here would add silence at every packet until the wake word engine drowns.
+    const part = Buffer.concat(p.parts), voiced = p.voiced ?? 0; p.base += p.bytes; p.parts = []; p.bytes = 0; p.voiced = 0;
+    if (!p.teach && voiced >= SEC * 0.3) onMissed?.(user, part);
   }
   /** Called when the wake word model heard "Jarvis" in this person's sound. */
   function wake(user, atSamples) {
