@@ -92,7 +92,7 @@ export function createCore({ client, config, db, log, voice: makeVoice, getEnv =
   }
 
   const active = () => [...mods.values()].filter((m) => m.state === 'on');
-  const commandMap = () => new Map(active().flatMap((m) => (m.def.commands ?? []).map((c) => [c.data.name, { ...c, module: m }])));
+  const commandMap = () => new Map(active().flatMap((m) => (m.def.commands ?? []).map((c) => [c.data.name, { ...c, module: m }])).reverse());   // the first one wins, as in commandJson
   function commandJson() {
     const seen = new Map();
     for (const m of active()) for (const c of m.def.commands ?? []) {
@@ -125,7 +125,7 @@ export function createCore({ client, config, db, log, voice: makeVoice, getEnv =
       const isCommand = i.isChatInputCommand?.() || i.isContextMenuCommand?.();
       if (isCommand || i.isAutocomplete?.()) {
         const c = commandMap().get(i.commandName);
-        if (!c) return;
+        if (!c) { if (isCommand) await say('off_now'); else await i.respond([]); return; }   // switched off after Discord got the list
         if (!i.guild || !i.member) { if (isCommand) await say('only_server'); return; }
         const ok = can(i.member, c.level ?? 'owner');
         if (i.isAutocomplete?.()) { if (ok && c.autocomplete) await c.autocomplete(i, c.module.ctx); else await i.respond([]); return; }
@@ -139,6 +139,7 @@ export function createCore({ client, config, db, log, voice: makeVoice, getEnv =
       if (scope === 'core' && rest[0] === 'consent') { await consent.onButton(i, rest.slice(1)); return; }
       const m = mods.get(scope);
       if (m?.state === 'on' && m.def.onComponent) await m.def.onComponent(i, m.ctx, rest);
+      else if (m) await say('off_now');
     } catch (e) {
       log.error(`interaction ${i.commandName ?? i.customId ?? ''}:`, e);
       if (!i.isAutocomplete?.()) await Promise.resolve(say('error')).catch(() => {});

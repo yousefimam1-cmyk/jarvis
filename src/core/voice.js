@@ -137,6 +137,7 @@ export function createVoice({ client, consent, bus, log, lib = dv, timing = {}, 
     if (st) {
       const others = [...st.owners].filter((o) => o !== owner);
       if (st.channelId !== channel.id && others.length && !move) throw new VoiceError('BUSY', `already in another channel for ${others.join(', ')}`);
+      const had = st.owners.has(owner);
       st.owners.add(owner);
       await st.opening;
       if (st.channelId !== channel.id) {
@@ -145,10 +146,13 @@ export function createVoice({ client, consent, bus, log, lib = dv, timing = {}, 
         st.conn.rejoin({ ...st.conn.joinConfig, channelId: channel.id });
         bus.emit('voice:moved', { guildId, from, to: channel.id });
       }
-      if (!(await wait(st.conn, 'ready', T.ready))) { leave(guildId, owner); throw new VoiceError('NOT_READY', 'voice is reconnecting'); }
+      if (!(await wait(st.conn, 'ready', T.ready))) {
+        if (!had) leave(guildId, owner);                       // who was here already stays: the reconnect goes on
+        throw new VoiceError('NOT_READY', 'voice is reconnecting');
+      }
       return current(guildId);
     }
-    st = { guildId, channelId: channel.id, owners: new Set([owner]), mixer: new Mixer() };
+    st = { guildId, channelId: channel.id, owners: new Set([owner]), mixer: new Mixer({ onError: (e) => log.error('sound end listener:', e) }) };
     states.set(guildId, st);
     st.opening = (async () => {
       try { open(st); } catch (e) { close(st, 'failed'); throw e; }
@@ -181,10 +185,12 @@ export function createVoice({ client, consent, bus, log, lib = dv, timing = {}, 
     return h;
   }
   function startPlayer(st) {
-    if (st.feed && !st.feed.finished) return;
+    if (st.closed || (st.feed && !st.feed.finished && !st.feed.destroyed)) return;
     if (!st.player) {
       st.player = lib.createAudioPlayer({ behaviors: { noSubscriber: 'pause', maxMissedFrames: 250 } });
       st.player.on('error', (e) => log.warn('audio player:', e));
+      // it gave up (an error, or a long stall of the process) while something still plays: go on, else Jarvis stays mute until he rejoins
+      st.player.on('stateChange', (_o, n) => { if (n.status === 'idle' && !st.closed && st.mixer.busy) setTimeout(() => { if (!st.closed && st.mixer.busy) startPlayer(st); }, 200).unref?.(); });
       st.conn.subscribe?.(st.player);
     }
     st.encoder ??= createEncoder();

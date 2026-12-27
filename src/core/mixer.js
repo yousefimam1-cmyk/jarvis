@@ -8,12 +8,13 @@ import { FRAME_BYTES, createDecoder } from './opus.js';
 const DUCK = 0.2;
 const RAMP = 0.08;       // gain change per frame: about 200 ms from full to ducked
 const MAX_SFX = 6;
+const MAX_DRY = 600;      // frames (12 s) a voice or an effect may stay silent before it is given up
 const clampVol = (v) => Math.min(2, Math.max(0, Number(v) || 0));
 
 class Source extends EventEmitter {
   constructor(input, { kind, type = 'raw', volume = 1 }, onGone) {
     super();
-    Object.assign(this, { kind, volume: clampVol(volume), paused: false, ended: false, frames: 0, onGone, input });
+    Object.assign(this, { kind, volume: clampVol(volume), paused: false, ended: false, frames: 0, dry: 0, onGone, input });
     this.on('error', () => {});                       // an unhandled 'error' must not stop the bot
     if (type === 'opus') { this.decoder = createDecoder(); this.left = Buffer.alloc(0); }
     else if (type === 'raw') this.buffer(input);
@@ -67,18 +68,19 @@ class Source extends EventEmitter {
     this.decoder = null;
     this.left = null;
     this.onGone(this);
-    this.emit('end', reason);
+    try { this.emit('end', reason); } catch (e) { this.onFail?.(e); }   // a listener's bug must not end the sound of everybody else, or stop Jarvis from leaving
   }
 }
 
 export class Mixer {
-  constructor() { this.music = null; this.tts = []; this.sfx = []; this.gain = 1; this.quietUntil = 0; }
+  constructor({ onError } = {}) { this.onError = onError; this.music = null; this.tts = []; this.sfx = []; this.gain = 1; this.quietUntil = 0; }
 
   add(input, opts = {}) {
     const kind = opts.kind ?? 'music';
     if (!['music', 'tts', 'sfx'].includes(kind)) throw new Error(`unknown kind ${kind}`);
     if (typeof input?.read !== 'function') throw new Error('play() needs a Readable stream');
     const s = new Source(input, { ...opts, kind }, (x) => this.drop(x));
+    s.onFail = this.onError;
     if (kind === 'music') { const old = this.music; this.music = s; old?.finish('replaced'); }
     else if (kind === 'tts') this.tts.push(s);
     else { if (this.sfx.length >= MAX_SFX) this.sfx[0].finish('replaced'); this.sfx.push(s); }
@@ -114,8 +116,9 @@ export class Mixer {
     for (const s of [this.music, ...over]) {
       if (!s || s.paused || s.ended) continue;
       const pcm = s.pull();
-      if (!pcm) continue;
+      if (!pcm) { if (s.kind !== 'music' && !s.ended && ++s.dry > MAX_DRY) s.finish('stalled'); continue; }   // else it blocks every later answer and keeps the music down
       heard = true;
+      s.dry = 0;
       s.frames++;
       const g = s.volume * (s.kind === 'music' ? this.gain : 1);
       for (let i = 0, n = pcm.length >> 1; i < n; i++) mix[i] += pcm.readInt16LE(i * 2) * g;
