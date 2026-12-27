@@ -5,16 +5,25 @@ export function wav(pcm, rate = 16000) {
 }
 export function createStt({ config, env, worker, log, kv, fetchFn = fetch }) {
   const day = () => new Date().toISOString().slice(0, 10);
-  let paused = 0;
+  const paused = new Map();                                            // model -> until when; each model has its own limit at Groq
   const cloud = () => (config.stt !== 'groq' && config.stt_fallback !== 'groq' ? 'not chosen' : !env.GROQ_API_KEY ? 'GROQ_API_KEY is missing' : config.cloud_audio !== true ? 'cloud_audio is off' : null);
+  /** The usual model, then once the other one: for a limit (429), a server error or no answer. */
   async function groq(pcm) {
+    const free = [...new Set([config.groq_model, config.groq_backup_model ?? 'whisper-large-v3'])].filter((m) => Date.now() >= (paused.get(m) ?? 0));
+    let last = new Error('the free Groq limit is used up for now');
+    for (const m of free) {
+      try { return await ask(pcm, m); } catch (e) { last = e; if (e.final) break; if (m !== free.at(-1)) log.warn(`speech to text: ${e.message}, trying the other model`); }
+    }
+    throw last;
+  }
+  async function ask(pcm, model) {
     const u = kv.get('groq_stt'); const used = u?.day === day() ? u.n : 0;
-    if (used >= config.groq_per_day || Date.now() < paused) throw new Error('the free Groq limit is used up for now');
+    if (used >= config.groq_per_day) throw Object.assign(new Error('the free Groq limit is used up for now'), { final: true });
     kv.set('groq_stt', { day: day(), n: used + 1 });
-    const f = new FormData(); f.set('file', new Blob([wav(pcm)], { type: 'audio/wav' }), 'a.wav'); f.set('model', config.groq_model); f.set('language', 'ar'); f.set('temperature', '0'); f.set('response_format', 'json'); f.set('prompt', 'جارفيس، انقل ميشو room 2. شغل music. وطي الصوت.');
-    const r = await fetchFn('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', redirect: 'error', headers: { authorization: `Bearer ${env.GROQ_API_KEY}` }, body: f, signal: AbortSignal.timeout(15_000) });
-    if (r.status === 429) paused = Date.now() + (Number(r.headers.get('retry-after')) || 60) * 1000;
-    if (!r.ok) throw new Error(`Groq answered ${r.status}`);
+    const f = new FormData(); f.set('file', new Blob([wav(pcm)], { type: 'audio/wav' }), 'a.wav'); f.set('model', model); f.set('language', 'ar'); f.set('temperature', '0'); f.set('response_format', 'json'); f.set('prompt', 'جارفيس، انقل ميشو room 2. شغل music. وطي الصوت.');
+    const r = await fetchFn('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', redirect: 'error', headers: { authorization: `Bearer ${env.GROQ_API_KEY}` }, body: f, signal: AbortSignal.timeout(8000) });
+    if (r.status === 429) paused.set(model, Date.now() + (Number(r.headers.get('retry-after')) || 60) * 1000);
+    if (!r.ok) throw Object.assign(new Error(`Groq answered ${r.status}`), { final: r.status < 500 && r.status !== 429 });
     return String((await r.json()).text ?? '').trim();
   }
   // "Always": a sentence without a heard name is read as text to look for the name. It has its own small limits, so real commands always have room at Groq.
