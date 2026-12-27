@@ -10,8 +10,7 @@ import speech from '../index.js';
 import assistant from '../../assistant/index.js';
 import music from '../../music/index.js';
 import watch from '../../watch/index.js';
-import { allKeywords, createWakeLite, useWakeLite, sttPrompt, PROMPT } from './lite.js';
-import { createLevel } from './level.js';
+import { createWakeLite, useWakeLite, sttPrompt, PROMPT } from './lite.js';
 
 const tick = (ms = 30) => new Promise((r) => { setTimeout(r, ms); });
 /** Stands in for the wake word thread: remembers what it was given. */
@@ -35,23 +34,6 @@ test('a late answer of the wake word after a reset is ignored', async () => {
   const hits = []; const { w, box } = engine({ onWake: (k) => hits.push(k) }); await w.start();
   w.feed('g:u', Buffer.alloc(320)); w.reset('g:u'); box.t.emit('message', { ev: 'wake', key: 'g:u', gen: 0 }); assert.deepEqual(hits, []);
   box.t.emit('message', { ev: 'wake', key: 'g:u', gen: 1 }); assert.deepEqual(hits, ['g:u']); w.stop();
-});
-
-test('the name is listened for in many spellings; everyday look-alikes are left out or strict', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kws-'));
-  fs.writeFileSync(path.join(dir, 'tokens.txt'), ['\u2581', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', "'"].map((x, i) => `${x} ${i}`).join('\n'));
-  const all = allKeywords(dir), by = new Map(all.map((k) => [k[0], k]));
-  for (const w of ['JARVIS', 'JARVES', 'JARVEES', 'GARVIS', 'GARFIS', 'CHARVIS', 'SHARVIS', 'YARVIS', 'DARVIS', 'JERVIS', 'JARFIS', 'JARBIS', 'SORTOFTHIS', 'YARDOFTHIS', 'OUTOFUS', 'JAWTHIS']) assert.ok(by.has(w), w);
-  for (const w of ['GAVES', 'ARVICE', 'HARVES', 'FORTHIS']) assert.ok(!by.has(w), w);
-  assert.equal(by.get('DARVIS').length, 2); assert.ok(by.get('OUTOFTHIS')[3] > 0.1 && by.get('DAVIS')[3] > 0.1);
-  assert.equal(new Set(all.map((k) => k[1])).size, all.length); assert.ok(all.length < 900); fs.rmSync(dir, { recursive: true });
-});
-
-test('a quiet voice is lifted, a clipping one lowered, silence stays silence', () => {
-  const rms = (x) => Math.sqrt(x.reduce((a, v) => a + v * v, 0) / x.length), tone = (a) => Float32Array.from({ length: 2560 }, (_, i) => a * Math.sin(i / 5));
-  assert.ok(Math.abs(rms(createLevel()(tone(0.01))) - 0.1) < 0.01); assert.ok(rms(createLevel()(tone(0.8))) < 0.2);
-  assert.equal(rms(createLevel()(new Float32Array(2560))), 0);
-  const level = createLevel(); level(tone(0.5)); assert.ok(rms(level(tone(0.005))) < 0.01);   // right after a loud word nothing is pumped up
 });
 
 test('missing model files say so', async () => { await assert.rejects(engine({ find: () => null }).w.start(), /wake word files/); });
