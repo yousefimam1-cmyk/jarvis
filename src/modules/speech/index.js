@@ -290,7 +290,7 @@ export default {
   defaults: {
     python: null, models_dir: null, threads: 2, idle_seconds: 0, wake: true, keywords: ['JARVIS', 'JAFFEES'],
     stt: 'midad,whisper:whisper-small', stt_fallback: null, cloud_audio: false, groq_model: 'whisper-large-v3-turbo', groq_per_day: 500,
-    tts: 'supertonic', voice: 'M1', speed: 0.95, steps: 8, effect: 'butler', volume: 1, cache_mb: 200, pronounce: {},
+    tts: 'supertonic', voice: 'M1', speed: 0.95, steps: 8, effect: 'butler', volume: 0.65, cache_mb: 200, pronounce: {},
     profile: 'jarvis', elevenlabs: { enabled: true, monthly_chars: 1000, model: 'eleven_v4' },
     chime: true, speak_text_replies: false, gap_ms: 700, max_seconds: 12, armed_seconds: 15, grace_ms: 600,
     auto_listen: true,    // listen as soon as he is in a voice channel with somebody who said yes to it

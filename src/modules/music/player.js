@@ -2,6 +2,8 @@
 import { EventEmitter } from 'node:events';
 import { FILTERS } from './lib/audio.js';
 
+const LEVEL = 0.5;         // 100 % is half of full scale: in a call the music has to stay under people's voices
+
 export const LOOPS = ['off', 'track', 'queue'];
 const OWNER = 'music';
 const MAX = 500;
@@ -51,7 +53,7 @@ export class Player extends EventEmitter {
     } catch (e) { if (gen === this.gen) await this.broken(track, e); return; }
     if (gen !== this.gen) { src.kill(); return; }
     let h;
-    try { h = this.voice.play(this.guildId, src.stream, { kind: 'music', type: 'raw', volume: this.volume / 100 }); } catch (e) { src.kill(); this.reset(); this.touch(); throw e; }
+    try { h = this.voice.play(this.guildId, src.stream, { kind: 'music', type: 'raw', volume: (this.volume / 100) * LEVEL }); } catch (e) { src.kill(); this.reset(); this.touch(); throw e; }
     this.src = src; this.h = h;
     h.on('end', (reason) => { if (gen === this.gen) void this.ended(track, reason, h.positionMs, src).catch((e) => this.log?.error('music:', e)); });
     this.emit('start', track);
@@ -132,7 +134,7 @@ export class Player extends EventEmitter {
     if (this.h) { this.h.resume(); this.touch(); } else await this.start(this.current, this.position());
     return true;
   }
-  setVolume(p) { this.volume = Math.max(0, Math.min(150, Math.round(p))); this.h?.setVolume(this.volume / 100); this.touch(); return this.volume; }
+  setVolume(p) { this.volume = Math.max(0, Math.min(150, Math.round(p))); this.h?.setVolume((this.volume / 100) * LEVEL); this.touch(); return this.volume; }
   async seek(sec) {
     const t = this.current;
     if (!t || t.live || (t.duration && sec >= t.duration)) return false;
