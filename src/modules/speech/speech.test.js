@@ -172,3 +172,10 @@ test('interrupted before the answer was spoken: he does not talk over the person
   b.ctx.bus.emit('assistant:reply', { source: 'voice', text: 'One moment sir', guildId: b.guild.id, userId: b.member.id, channelId: b.room.id }); await tick(); b.ctx.bus.emit('voice:down', { guildId: b.guild.id }); go(); await tick(40);
   assert.deepEqual(texts, ['One moment sir']); await b.stop();
 });
+test('a command that is only noise gives no text ("thank you" is Whisper\'s invention), real speech does', async () => {
+  let seg = [{ no_speech_prob: 0.9, avg_logprob: -0.3 }], format; const kv = new Map(); const s = createStt({ config: { stt: 'groq', cloud_audio: true, groq_per_day: 9, groq_model: 'a' }, env: { GROQ_API_KEY: 'k' }, worker: {}, log: { warn() {} }, kv: { get: (k) => kv.get(k), set: (k, v) => kv.set(k, v) }, fetchFn: async (_u, o) => { format = o.body.get('response_format'); return new Response(JSON.stringify({ text: ' Thank you.', segments: seg })); } });
+  assert.equal(await s.run(Buffer.alloc(10)), ''); assert.equal(format, 'verbose_json'); seg = [{ no_speech_prob: 0.9 }, { no_speech_prob: 0.1, avg_logprob: -0.3 }]; assert.equal(await s.run(Buffer.alloc(10)), 'Thank you.');
+});
+test('listener: arm(user, 0) (a voice game is over) also lets go of a sentence that has already begun', async () => {
+  const { L, cmds } = rig({ graceMs: 40 }); L.arm('a', 5000); talk(L, 'a', 0.5); L.arm('a', 0); await tick(2); talk(L, 'a', 0.5); await tick(200); assert.equal(cmds().length, 0); L.stop();
+});
