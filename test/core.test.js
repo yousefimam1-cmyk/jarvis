@@ -158,6 +158,6 @@ test('/forgetme keeps active moderation cases only, says so, and they expire', a
 });
 
 test('a command or button of a part that was switched off after Discord got the list is answered', async () => {
-  const b = await createTestBot({ modules: [demo], config: {} }); b.core.mods.get('demo').state = 'off';
+  const b = await createTestBot({ modules: [demo()] }); b.core.mods.get('demo').state = 'off';
   const i = await b.slash('demo', {}, b.mod).catch((e) => ({ text: String(e) })); assert.match(i.text ?? '', /مقفول/); await b.stop?.();
 });
