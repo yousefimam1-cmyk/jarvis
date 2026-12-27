@@ -126,12 +126,22 @@ export function pickEpisode(list, { n, about }) {
   if (about) return byDate.find((e) => coverage(about, e.title) >= 0.85) ?? null;
   return byDate[0] ?? null;
 }
-async function podcast(p, { open, ...o }) {
-  const show = await findShow(p.show, o);
+async function podcast(p, { open, ...o }) { return episodeOf(await findShow(p.show, o), p, open); }
+async function episodeOf(show, p, open, near = false) {
   if (!show) return [];
   const { res } = await open(show.feedUrl, { timeoutMs: 5000, redirects: 6 });
-  const e = pickEpisode(episodes(await readStart(res, p.n || p.about ? 15e6 : 2e6, 8000)), p);
+  const list = episodes(await readStart(res, p.n || p.about ? 15e6 : 2e6, 8000));
+  const e = pickEpisode(list, p) ?? (near ? pickEpisode(list, {}) : null);
   return e ? [{ source: 'podcast', title: e.title, artist: plain(show.collectionName).slice(0, 100), duration: e.duration, page: e.page ?? http(show.collectionViewUrl), license: null, art: e.art, url: e.url }] : [];
+}
+/** Not found exactly: the newest episode of that show, or the show that Apple's search puts first. */
+export async function nearPodcast(p, { open, ...o }) {
+  let show = await findShow(p.show, o).catch(() => null);
+  if (!show) {
+    const r = await polite('apple', `https://itunes.apple.com/search?${new URLSearchParams({ media: 'podcast', entity: 'podcast', limit: '15', country: 'US', term: p.show })}`, { ...o, timeoutMs: 2500 });
+    show = (r?.results ?? []).find((x) => http(x?.feedUrl) && x.collectionName);
+  }
+  return episodeOf(show, p, open, true);
 }
 
 // ---------- audiobooks ----------

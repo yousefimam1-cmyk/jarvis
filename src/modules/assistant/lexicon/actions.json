@@ -9,7 +9,6 @@
   "put {song:query}",
   "put {song:query} next_adv | next=true",
   "play next_adv {query} | next=true",
-  "play from radio {query}",
   "music.play {query}",
   "request play {query}",
   "play {query} in room",
@@ -604,6 +603,24 @@
   "delete all in queue",
   "delete all music in queue",
   "get rid of queue"
+ ],
+ "music.radio": [
+  "play radio",
+  "on radio",
+  "put radio",
+  "start radio",
+  "want radio",
+  "want play radio",
+  "play radio {text:station}",
+  "play {text:station} radio",
+  "play from radio {text:station}",
+  "put radio {text:station}",
+  "put {text:station} radio",
+  "on radio {text:station}",
+  "start radio {text:station}",
+  "want radio {text:station}",
+  "want {text:station} radio",
+  "radio {text:station}"
  ],
  "music.stations": [
   "radio",

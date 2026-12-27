@@ -1,7 +1,6 @@
 // Stations checked by hand (26 Dec 2026: all played). All are streams that the station offers to the public.
-// quran: true -> no sound filters. hls is only allowed here, never for links from people.
+// hls is only allowed here, never for links from people.
 export const STATIONS = [
-  { id: 'quran', name: 'إذاعة القرآن الكريم من القاهرة', en: 'Holy Quran Radio Cairo', url: 'https://stream.radiojar.com/8s5u5tpdtwzuv', quran: true, alias: ['قران', 'القران الكريم', 'quran', 'koran', 'اذاعة القران'] },
   { id: 'mixfm', name: 'ميكس إف إم مصر', en: 'Mix FM Egypt', url: 'https://streaming.peamux.com/listen/mixfmegypt/live', page: 'https://www.mixfmegypt.com/', alias: ['mix fm', 'ميكس', 'ميكس اف ام', '87.8'] },
   { id: '9090', name: 'راديو 9090', en: 'Radio 9090', url: 'https://9090streaming.mobtada.com/9090FMEGYPT', page: 'https://www.9090.fm/', alias: ['9090', 'تسعين تسعين', '90 90'] },
   { id: 'hits', name: 'راديو هيتس 88.2', en: 'Radio Hits 88.2 Cairo', url: 'https://radiohits882.radioca.st/;', page: 'http://radiohits882.com/', alias: ['radio hits', 'هيتس', '88.2'] },

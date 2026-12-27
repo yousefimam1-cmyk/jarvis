@@ -13,9 +13,11 @@ import { api, openUrl, UA } from './lib/net.js';
 import { coverage, norm, tokens, wordSim, cleanTitle } from './lib/text.js';
 import { IcyStripper, openPcm } from './lib/audio.js';
 import { STATIONS } from './stations.js';
-import { AUDIO_TYPE, bare, kindOfRadio, openLive, radioSearch, wish } from './radio.js';
+import { AUDIO_TYPE, bare, firstAlive, kindIn, kindOfRadio, openLive, radioSearch, wish } from './radio.js';
+import { alike } from './closest.js';
 
 export { radioSearch };
+export { QURAN, anyRadio, onlyKind, stationById, suggest } from './radio.js';
 
 const fail = (c) => { throw Object.assign(new Error(c), { code: c }); };
 const OTHER = { 'soundcloud.com': 'soundcloud', 'snd.sc': 'soundcloud', 'spotify.com': 'spotify', 'spotify.link': 'spotify', 'anghami.com': 'anghami', 'deezer.com': 'deezer', 'tidal.com': 'tidal', 'apple.com': 'apple', 'tiktok.com': 'tiktok', 'instagram.com': 'instagram', 'facebook.com': 'facebook' };
@@ -88,7 +90,7 @@ export async function archiveSearch(q, o) {
   return lists.flat();
 }
 // ---------- radio ----------
-const station = (s) => ({ source: 'radio', stationId: s.id, title: s.name, artist: s.en ?? null, duration: 0, live: true, page: s.page ?? null, url: s.url, hls: Boolean(s.hls), quran: Boolean(s.quran) });
+const station = (s) => ({ source: 'radio', stationId: s.id, title: s.name, artist: s.en ?? null, duration: 0, live: true, page: s.page ?? null, url: s.url, hls: Boolean(s.hls) });
 /** Exact name of one of our stations; exact:false also takes a close one. */
 export function findStation(q, { exact = true } = {}) {
   const n = norm(q), b = bare(q);
@@ -102,6 +104,35 @@ export function findStation(q, { exact = true } = {}) {
 }
 export const wantsRadio = (q) => /^(راديو|[اإ]ذاع[هة]|محط[هة]|radio|station)(\s|$)/i.test(q.trim()) || /\sfm$/i.test(q.trim()) || kindOfRadio(q);
 export const stationList = () => STATIONS.map(station);
+/** Like wantsRadio, and also "nogoum radio". "on the radio" stays a song. Ask the library first. */
+export const asksRadio = (q) => wantsRadio(q) || (/\s(?:radio|station|\u0631\u0627\u062f\u064a\u0648)$/.test(norm(q)) && !/(?:^|\s)(?:the|on|a|my) (?:radio|station)$/.test(norm(q)));
+/** [the closest station] or []. asked: a radio was asked for; otherwise only a station that clearly fits. */
+export async function nearStation(q, { open, ...o } = {}, asked = true) {
+  const w = bare(q).split(' ');
+  const own = STATIONS.map((s) => ({ s, n: Math.max(...[s.name, s.en, ...s.alias].map((x) => alike(w, bare(x).split(' ')))) })).sort((a, b) => b.n - a.n)[0];
+  if (own.n >= (asked ? 0.75 : 0.82)) return [station(own.s)];
+  const kind = kindIn(q, asked);
+  const list = kind ? await radioSearch(`radio ${kind}`, { open, ...o }).catch(() => []) : [];
+  if (list.length || !asked) return list;
+  const heard = await radioSearch(q, { open, sound: true, ...o }).catch(() => []);
+  return heard.length ? heard : radioSearch(q, { open, loose: true, ...o });
+}
+/** [a well known station that answers now] or []. */
+export async function popularStation({ open, ...o } = {}) {
+  const t = await firstAlive(['hits', 'mixfm', '9090', 'sotak'].map((id) => STATIONS.find((s) => s.id === id)).filter((s) => s && !s.hls).map(station), open);
+  return t ? [t] : radioSearch('radio egypt', { open, ...o });
+}
+/** The answer that shares the most words with the request (at least half of them), or null. */
+export function loose(q, list) {
+  const w = tokens(q), changed = ALTERED.test(q);
+  return list.filter((t) => !(t.duration > 1200)).map((t) => {
+    const c = coverage(w, `${t.artist ?? ''} ${t.title}`);
+    return { t, n: c < 0.5 ? 0 : c + coverage(t.title, q) * 0.3 - (!changed && ALTERED.test(t.title) ? 0.25 : 0) };
+  }).filter((x) => x.n > 0).sort((a, b) => b.n - a.n || (b.t.plays ?? 0) - (a.t.plays ?? 0))[0]?.t ?? null;
+}
+const MUSIC = /^(?:(?:a|an|any|some|the|my|our|good|nice|cool|random|more|me|us|اي|شويه|حبه|لي|لنا) )*(?:music|song|songs|track|tracks|tune|tunes|something|anything|library|mazika|aghany|aghani|اغنيه|اغاني|مزيكا|موسيقي|حاجه|الاغاني|المزيكا)(?: (?:please|now|good|nice|cool|random|for me|for us|from (?:the|my) library|حلوه|كويسه|بقي|عشوائي))*$/;
+/** "some music", "a song": no title at all. */
+export const anyMusic = (q) => MUSIC.test(norm(q));
 
 // ---------- playing ----------
 /** Opens a track as PCM. onTitle: the station says what it is playing. */

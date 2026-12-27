@@ -32,15 +32,15 @@ test('radio: names, countries and kinds; nothing that is only similar', async ()
   assert.equal(await go('Nogoum', [st('Nogoum FM', { clickcount: 2 })], { exact: true }), null);
   assert.deepEqual(R.wish('radio egypt'), { code: 'EG', tag: null, rest: '' });
   assert.deepEqual(R.wish('راديو السعودية'), { code: 'SA', tag: null, rest: '' });
-  assert.deepEqual(R.wish('saudi quran radio'), { code: 'SA', tag: 'quran', rest: 'quran' });
+  assert.deepEqual(R.wish('saudi jazz radio'), { code: 'SA', tag: 'jazz', rest: 'jazz' });
   assert.equal(await go('radio egypt', (p) => (p.get('countrycode') === 'EG' ? all : [])), 'Megarock Radio');
-  assert.equal(await go('saudi quran radio', (p) => (p.get('countrycode') === 'SA' ? [st('MBC'), st('إذاعة القرآن الكريم')] : [])), 'إذاعة القرآن الكريم');
+  assert.equal(await go('saudi quran radio', [st('Saudi Quran Radio', { countrycode: 'SA' })]), null);        // removed on request
   assert.equal(await go('radio jazz', (p) => (p.get('tag') === 'jazz' ? [st('Classic Vinyl', { clickcount: 999 }), st('101 Smooth Jazz')] : [])), '101 Smooth Jazz');
-  assert.equal((await R.radioSearch('radio quran', stations([st('Quran Radio')])))[0].quran, true);
+  assert.deepEqual(await R.radioSearch('radio quran', stations([st('Quran Radio')])), []);
   for (const q of ['radio egypt', 'egyptian radio', 'jazz radio', 'Nogoum FM', 'راديو مصر', 'إذاعة القرآن']) assert.ok(S.wantsRadio(q), q);
   for (const q of ['on the radio', 'video killed the radio', 'kant change', 'egypt', 'jazz']) assert.ok(!S.wantsRadio(q), q);
   assert.equal(S.findStation('radio egypt', { exact: false }), null);
-  assert.equal(S.findStation('quran radio').stationId, 'quran');
+  assert.equal(S.findStation('quran radio'), null);
 });
 test('radio: only a station that answers now; playlists are opened with the same checks', async () => {
   const two = [st('Nile FM', { clickcount: 90, url_resolved: 'http://radio.test/dead' }), st('Nile FM', { stationuuid: 'b', url_resolved: 'http://radio.test/live.m3u' })];
@@ -124,7 +124,7 @@ test('/play and the voice phrases reach the new sources; a slow or broken site d
   const b = await createTestBot({ modules: [mod, watch], config: { data_dir: dir, modules: { music: { scan_minutes: 0 } } } });
   for (const m of [b.owner, b.member]) m.voice.channelId = b.room.id;
   const c = { members: [], channels: [] };
-  for (const [say, want] of [['play nogoum fm', 'Nogoum FM'], ['play quran radio', 'إذاعة القرآن الكريم من القاهرة'], ['play the latest episode of serial', 'Ep 2: Salt & Sand'], ['play podcast serial', 'Ep 2: Salt & Sand'], ['شغل سورة الكهف', 'سورة الكهف'], ['play surah al kahf', 'سورة الكهف'], ['play nogoum', 'Nogoum FM']]) {
+  for (const [say, want] of [['play nogoum fm', 'Nogoum FM'], ['play the latest episode of serial', 'Ep 2: Salt & Sand'], ['play podcast serial', 'Ep 2: Salt & Sand'], ['شغل سورة الكهف', 'سورة الكهف'], ['play surah al kahf', 'سورة الكهف'], ['play nogoum', 'Nogoum FM']]) {
     const h = match(say, c)?.calls?.[0];
     assert.equal(h?.name, 'music.play', say);
     played.length = 0; const at = Date.now();
@@ -133,6 +133,6 @@ test('/play and the voice phrases reach the new sources; a slow or broken site d
     await b.act('music.stop', {}, b.owner);
   }
   const no = await b.act('music.play', { query: 'a song that nobody has' }, b.member);
-  assert.equal(no.code, 'missing');
+  assert.ok(no.ok); assert.match(no.say_en, /^I could not find a song that nobody has, so here is/);
   hang.forEach(clearTimeout);
 });

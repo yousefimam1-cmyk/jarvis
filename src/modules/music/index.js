@@ -10,14 +10,15 @@ import { Library, LibError, MIGRATIONS, isAudioName } from './library.js';
 import { LOOPS, Player } from './player.js';
 import * as S from './sources.js';
 import * as M from './more.js';
+import { CLEAR, closest, heard } from './closest.js';
 import { FILTERS } from './lib/audio.js';
 import { expand } from './lib/aliases.js';
-import { fmtTime, parseTime } from './lib/text.js';
+import { coverage, fmtTime, norm, parseTime } from './lib/text.js';
 import { api, openUrl, readAll } from './lib/net.js';
 import { watchView } from '../watch/index.js';
 
 /** Replaced by tests. */
-export const deps = { open: openUrl, openTrack: S.openTrack, api: {}, timing: {} };
+export const deps = { open: openUrl, openTrack: S.openTrack, api: {}, timing: {}, random: Math.random };
 const st = new WeakMap();                          // ctx.db -> { players, library, web, pending, panels }
 const state = (ctx) => st.get(ctx.db);
 const R = (say_ar, say_en, more = {}) => ({ ok: true, say_ar, say_en, ...more });
@@ -31,12 +32,18 @@ const btn = (id, l, style = ButtonStyle.Secondary) => new ButtonBuilder().setCus
 const settings = (ctx, g) => ({ order: 'bot', upload_channel: null, ...ctx.db.kv('music').get(`settings:${g}`, {}) });
 const setSetting = (ctx, g, k, v) => ctx.db.kv('music').set(`settings:${g}`, { ...settings(ctx, g), [k]: v });
 
+/** A 24/7 or queued Quran station from before their removal does not come back; a surah stays. */
+function noQuranRadio(x) {
+  const gone = (t) => Boolean(t?.live) && (t.stationId === 'quran' || S.QURAN.test(`${t.title} ${t.url}`));
+  if (!x) return x;
+  return { ...x, always: gone(x.always?.track) ? null : x.always, current: gone(x.current) ? null : x.current, queue: (x.queue ?? []).filter((t) => !gone(t)) };
+}
 export function playerOf(ctx, guildId) {
   const s = state(ctx);
   let p = s.players.get(guildId);
   if (!p) {
     const kv = ctx.db.kv('music');
-    p = new Player({ guildId, voice: ctx.voice, log: ctx.log, timing: deps.timing, open: (t, o) => deps.openTrack(t, o), store: { load: () => kv.get(`player:${guildId}`), save: (x) => kv.set(`player:${guildId}`, x) } });
+    p = new Player({ guildId, voice: ctx.voice, log: ctx.log, timing: deps.timing, open: (t, o) => deps.openTrack(t, o), store: { load: () => noQuranRadio(kv.get(`player:${guildId}`)), save: (x) => kv.set(`player:${guildId}`, x) } });
     p.on('change', () => { panelSoon(ctx, guildId); ctx.bus.emit('music.state', { guildId }); });
     p.on('start', (t) => { if (t.source === 'library') s.library.played(t.id); });
     p.on('failed', (t) => { void textOf(ctx, p)?.send({ content: `مقدرتش أشغل **${esc(label(t))}**، عديتها.` }).catch(() => {}); });
@@ -54,13 +61,10 @@ const soon = (p, ms, note = () => {}) => new Promise((r) => {
   p.then((x) => { clearTimeout(t); r(x); }, (e) => { clearTimeout(t); note(e.message); r([]); });
 });
 const SEARCH_MS = 2500;
-/** All sources inside the bot, best real match first. [] when nothing is really that song. */
-export async function searchAll(ctx, guildId, query, { limit = 10 } = {}) {
-  const { library } = state(ctx), o = deps.api, c = ctx.config;
-  const sure = limit === 1 && library.pick(guildId, query);
-  if (sure) return [{ ...library.toTrack(sure), score: sure.score }];
-  const own = limit === 1 ? [] : library.search(guildId, query, limit).filter((r) => r.score >= 0.62).map((r) => ({ ...library.toTrack(r), score: r.score }));
-  query = expand(query);
+const shuffled = (ctx, guildId, n = 50) => { const { library } = state(ctx); return library.rows(guildId).map((x) => library.toTrack(x.r)).sort(() => deps.random() - 0.5).slice(0, n); };
+/** Every answer of the song sources with its score, best first, also the poor ones. */
+async function online(ctx, text) {
+  const o = deps.api, c = ctx.config, query = expand(text);
   const ask = (name, p) => soon(p, SEARCH_MS, (why) => ctx.log.info?.(`search: ${name} skipped: ${why}`));
   const lists = await Promise.all([
     c.audius !== false ? ask('audius', S.audiusSearch(query, o)) : [],
@@ -68,32 +72,70 @@ export async function searchAll(ctx, guildId, query, { limit = 10 } = {}) {
     c.archive !== false ? ask('archive', S.archiveSearch(query, o)) : [],
     ...M.songSources(c).map(([name, f]) => ask(name, f(query, o))),
   ]);
-  const online = lists.flat().map((t) => ({ ...t, score: t.score ?? S.score(query, t) })).filter((t) => t.score >= S.GOOD).sort((a, b) => b.score - a.score || (b.plays ?? 0) - (a.plays ?? 0));
-  return [...own, ...online].slice(0, limit);
+  return lists.flat().map((t) => ({ ...t, score: t.score ?? S.score(query, t) })).sort((a, b) => b.score - a.score || (b.plays ?? 0) - (a.plays ?? 0));
 }
-/** Text or link -> { tracks, kind } or { missing:true, kind, query } */
+/** All sources inside the bot, best real match first. [] when nothing is really that song. */
+export async function searchAll(ctx, guildId, query, { limit = 10 } = {}) {
+  const { library } = state(ctx);
+  const sure = limit === 1 && library.pick(guildId, query);
+  if (sure) return [{ ...library.toTrack(sure), score: sure.score }];
+  const own = limit === 1 ? [] : library.search(guildId, query, limit).filter((r) => r.score >= 0.62).map((r) => ({ ...library.toTrack(r), score: r.score }));
+  return [...own, ...(await online(ctx, query)).filter((t) => t.score >= S.GOOD)].slice(0, limit);
+}
+const radioApi = () => ({ ...deps.api, open: deps.open });
+/** A radio station for a name, country, kind of music or language; the closest one when there is none. '' = a popular one. */
+async function tune(ctx, text) {
+  if (S.QURAN.test(text)) return { missing: true, kind: 'quran', query: null };
+  const note = (why) => ctx.log.info?.(`radio: ${why}`), any = S.anyRadio(text);
+  const got = (t, guess) => ({ tracks: [t], kind: 'radio', radio: true, ...(guess ? { guess: text } : {}) });
+  if (!any) {
+    const t = S.findStation(text) ?? S.findStation(text, { exact: false }) ?? (await soon(S.radioSearch(text, radioApi()), 8000, note))[0];
+    if (t) return got(t);
+    const [near] = await soon(S.nearStation(text, radioApi()), 8000, note);
+    if (near) return got(near, true);
+  }
+  const [t] = await soon(S.popularStation(radioApi()), 8000, note);
+  return t ? got(t, !any) : { missing: true, kind: 'radio', query: null };
+}
+/** A song, station, surah, podcast or audiobook by name. Not there: the closest thing, with guess = what was asked. */
+async function byName(ctx, guildId, asked) {
+  const { library } = state(ctx), note = (why) => ctx.log.info?.(`search: ${why}`); let text = asked;
+  const own = !S.wantsRadio(text) && library.pick(guildId, text);
+  if (own) return { tracks: [library.toTrack(own)], kind: 'library' };
+  const exact = S.findStation(text);
+  if (exact) return { tracks: [exact], kind: 'radio' };
+  const sp = M.special(text);
+  if (sp) {
+    let tracks = await soon(M.openSpecial(sp, radioApi()), 15_000, note);
+    if (tracks.length) return { tracks, kind: tracks[0].source };
+    if (sp.kind === 'surah') return { missing: true, kind: 'text', query: asked };      // never a song instead of a surah
+    if (sp.kind === 'podcast') tracks = await soon(M.nearPodcast(sp, radioApi()), 10_000, note);
+    if (tracks.length) return { tracks, kind: 'podcast', guess: asked };
+    text = sp.show ?? sp.title ?? asked;
+  }
+  if (S.QURAN.test(text)) return { missing: true, kind: 'quran', query: null };
+  if (S.asksRadio(text) || S.onlyKind(text)) return tune(ctx, text);
+  const said = heard(text), near = closest(library.rows(guildId), said, deps.random), mine = () => ({ tracks: [library.toTrack(near.row)], kind: 'library', guess: asked });
+  if (!sp && near.how === 'title' && near.score >= CLEAR) return { tracks: [library.toTrack(near.row)], kind: 'library' };
+  const [all, [station]] = await Promise.all([online(ctx, said), soon(S.radioSearch(text, { ...radioApi(), exact: true }), 5000, note)]);      // "play Nogoum"
+  const guess = sp ? { guess: asked } : {};
+  if (all[0]?.score >= S.GOOD) return { tracks: [all[0]], kind: all[0].source, ...guess };
+  if (station) return { tracks: [station], kind: 'radio', ...guess };
+  if (near.how) return mine();
+  const loose = S.loose(expand(said), all);
+  if (loose) return { tracks: [loose], kind: loose.source, guess: asked };
+  const [r] = await soon(S.nearStation(text, radioApi(), false), 6000, note);
+  if (r) return { tracks: [r], kind: 'radio', guess: asked };
+  if (near.score >= 0.5) return mine();
+  const [any] = shuffled(ctx, guildId, 1);
+  if (any) return { tracks: [any], kind: 'library', guess: asked };
+  const p = await tune(ctx, '');
+  return p.missing ? { missing: true, kind: 'text', query: asked } : { ...p, guess: asked };
+}
+/** Text or link -> { tracks, kind, guess? } or { missing:true, kind, query } */
 export async function resolve(ctx, guildId, input) {
   const q = S.classify(input), o = deps.api;
-  if (q.kind === 'text') {
-    const { library } = state(ctx), radio = { ...o, open: deps.open }, note = (why) => ctx.log.info?.(`search: ${why}`);
-    const own = !S.wantsRadio(q.text) && library.pick(guildId, q.text);
-    if (own) return { tracks: [library.toTrack(own)], kind: 'library' };
-    const exact = S.findStation(q.text);
-    if (exact) return { tracks: [exact], kind: 'radio' };
-    const sp = M.special(q.text);
-    if (sp) {
-      const tracks = await soon(M.openSpecial(sp, radio), 15_000, note);
-      return tracks.length ? { tracks, kind: tracks[0].source } : { missing: true, kind: 'text', query: q.text };
-    }
-    if (S.wantsRadio(q.text)) {
-      const r = S.findStation(q.text, { exact: false }) ?? (await soon(S.radioSearch(q.text, radio), 8000, note))[0];
-      if (r) return { tracks: [r], kind: 'radio' };
-    }
-    const [t] = await searchAll(ctx, guildId, q.text, { limit: 1 });
-    if (t) return { tracks: [t], kind: t.source };
-    const [s] = await soon(S.radioSearch(q.text, { ...radio, exact: true }), 5000, note);      // "play Nogoum"
-    return s ? { tracks: [s], kind: 'radio' } : { missing: true, kind: 'text', query: q.text };
-  }
+  if (q.kind === 'text') return byName(ctx, guildId, q.text);
   if (q.kind === 'audius') { const tracks = await S.audiusLink(q.url, o).catch(() => []); return tracks.length ? { tracks, kind: 'audius' } : { missing: true, kind: 'audius', query: q.url }; }
   if (q.kind === 'direct') {
     const u = new URL(q.url);
@@ -103,7 +145,7 @@ export async function resolve(ctx, guildId, input) {
   if (q.kind === 'soundcloud') {                     // the title only (official oEmbed); its sound may not be played by a bot like this
     const j = await api(`https://soundcloud.com/oembed?format=json&url=${encodeURIComponent(q.url)}`, o).catch(() => null);
     const m = /^(.+) by (.+?)$/.exec(j?.title ?? '');
-    if (m) { const name = `${m[2]} ${m[1]}`; const [t] = await searchAll(ctx, guildId, name, { limit: 1 }); return t ? { tracks: [t], kind: t.source } : { missing: true, kind: 'soundcloud', query: name, url: q.url }; }
+    if (m) { const name = `${m[2]} ${m[1]}`; const [t] = await searchAll(ctx, guildId, name, { limit: 1 }); return t ? { tracks: [t], kind: t.source } : await byName(ctx, guildId, name).then((r) => (r.missing ? { ...r, kind: 'soundcloud', url: q.url } : r)); }
     return { missing: true, kind: 'soundcloud', query: null, url: q.url };
   }
   return { missing: true, kind: q.kind, query: q.kind === 'youtube' ? q.url : null, url: q.url };
@@ -220,24 +262,64 @@ const startOr = (fn) => async (args, who, ctx) => {
   const name = esc(label(b.list[0]));
   return R(` **${name}**`, `Playing **${name}**`);
 };
-const actions = [
-  act('play', 'Play a song, a radio station or a link in the voice room. Searches every source inside the bot; when the song is not there it offers YouTube Watch Together.', { query: str(300), next: { type: 'boolean' } }, async ({ query, next }, who, ctx) => {
-    const g = who.guild.id, hasWeb = webOpen(ctx, g, who.member.id);
-    const kind = S.classify(query).kind;
-    const r = settings(ctx, g).order === 'youtube' && kind === 'text' && !S.findStation(query) && !S.wantsRadio(query) && !M.special(query) ? { missing: true, kind: 'youtube', query } : await resolve(ctx, g, query);
-    if (r.missing) {
-      if (hasWeb && r.query) { toWeb(ctx, who, 'play', kind === 'youtube' ? { url: query } : { query: r.query }); return R('شغلتهالك في مشغل الويب.', 'Playing it in your web player.', { web: true }); }
-      const v = await missingView(ctx, who, r);
-      if (who.source === 'voice') await who.channel?.send(v).catch(() => {});
-      return NO(r.query ? 'مالقتهاش عندي، بس حطيتلك زرار يوتيوب في الشات.' : 'اكتبلي اسم الأغنية، اللينك ده مقدرش أشغله.', r.query ? 'I do not have it, but there is a YouTube button in the chat.' : 'I cannot play that link. Tell me the name of the song.', 'missing', { view: v });
+/** Plays what resolve() found and says so. */
+async function start(ctx, who, r, { query, next, kind = 'text' } = {}) {
+  if (r.missing && r.kind === 'quran') return NO('إذاعات القرآن اتشالت. قول اسم السورة وأنا أشغلها.', 'The Quran radio stations are gone. Tell me the name of a surah and I will play it.', 'missing');
+  if (r.missing && r.kind === 'radio') return NO('مفيش محطة بترد دلوقتي. جرب كمان شوية.', 'No radio station answers right now. Try again in a moment.', 'missing');
+  // the web player can show the real song: better than something close
+  if (r.guess && !r.radio && webOpen(ctx, who.guild.id, who.member.id)) r = { missing: true, kind: 'text', query: r.guess };
+  if (r.missing) {
+    if (webOpen(ctx, who.guild.id, who.member.id) && r.query) { toWeb(ctx, who, 'play', kind === 'youtube' ? { url: query } : { query: r.query }); return R('شغلتهالك في مشغل الويب.', 'Playing it in your web player.', { web: true }); }
+    const v = await missingView(ctx, who, r);
+    if (who.source === 'voice') await who.channel?.send(v).catch(() => {});
+    return NO(r.query ? 'مالقتهاش عندي، بس حطيتلك زرار يوتيوب في الشات.' : 'اكتبلي اسم الأغنية، اللينك ده مقدرش أشغله.', r.query ? 'I do not have it, but there is a YouTube button in the chat.' : 'I cannot play that link. Tell me the name of the song.', 'missing', { view: v });
+  }
+  const b = await begin(ctx, who, r.tracks, { next });
+  if (b.ok === false) return b;
+  if (!b.added) return NO('القايمة مليانة.', 'The queue is full.', 'full');
+  const t = b.list[0], name = esc(label(t));
+  if (r.guess) {
+    const asked = esc(String(r.guess).slice(0, 80)); let view;
+    if (!r.radio && r.kind !== 'podcast') {        // the real song with YouTube Watch Together, as an extra in the chat
+      const card = missingView(ctx, who, { missing: true, kind: 'text', query: r.guess }).catch(() => null);
+      if (who.source === 'voice') void card.then((v) => v && who.channel?.send(v)).catch(() => {}); else view = (await soon(card, 3000)) ?? undefined;
+      if (Array.isArray(view)) view = undefined;
     }
-    const b = await begin(ctx, who, r.tracks, { next });
-    if (b.ok === false) return b;
-    if (!b.added) return NO('القايمة مليانة.', 'The queue is full.', 'full');
-    const t = b.list[0], name = esc(label(t));
-    if (b.list.length > 1) return R(`ضفت ${b.added} أغنية.`, `Added ${b.added} songs.`);
-    return b.started ? R(`شغلت **${name}** 🎶`, `Playing **${name}**`) : R(`**${name}** في القايمة، رقم ${next ? 1 : b.p.queue.length}.`, `**${name}** is number ${next ? 1 : b.p.queue.length} in the queue.`);
+    return b.started ? R(`ملقتش ${asked}، فشغلت **${name}**.`, `I could not find ${asked}, so here is **${name}**.`, { view })
+      : R(`ملقتش ${asked}، فحطيت **${name}** في القايمة.`, `I could not find ${asked}, so **${name}** is in the queue.`, { view });
+  }
+  if (b.list.length > 1) return R(`ضفت ${b.added} أغنية.`, `Added ${b.added} songs.`);
+  return b.started ? R(`شغلت **${name}** 🎶`, `Playing **${name}**`) : R(`**${name}** في القايمة، رقم ${next ? 1 : b.p.queue.length}.`, `**${name}** is number ${next ? 1 : b.p.queue.length} in the queue.`);
+}
+/** "play some music": the library, mixed. */
+async function someMusic(ctx, who) {
+  const p = playerOf(ctx, who.guild.id);
+  if (webOpen(ctx, who.guild.id, who.member.id) || (p.current && p.paused)) return ctx.actions.invoke('music.resume', {}, who);
+  if (p.current && !p.current.live) return R(`**${esc(label(p.current))}** شغالة دلوقتي.`, `**${esc(label(p.current))}** is already playing.`);
+  const all = shuffled(ctx, who.guild.id);
+  if (!all.length) return start(ctx, who, await tune(ctx, ''));
+  const b = await begin(ctx, who, all);
+  return b.ok === false ? b : R(`شغلت **${esc(label(b.list[0]))}**.`, `Playing **${esc(label(b.list[0]))}**.`);
+}
+const actions = [
+  act('play', 'Play a song, a radio station or a link in the voice room. Searches every source inside the bot; when it is not there the closest thing plays.', { query: str(300), next: { type: 'boolean' } }, async ({ query, next }, who, ctx) => {
+    const g = who.guild.id;
+    const kind = S.classify(query).kind;
+    if (kind === 'text' && S.anyMusic(query)) return someMusic(ctx, who);
+    if (kind === 'text' && S.anyRadio(query)) return start(ctx, who, await tune(ctx, ''), { next });
+    const r = settings(ctx, g).order === 'youtube' && kind === 'text' && who.source !== 'voice' && !S.findStation(query) && !S.asksRadio(query) && !S.onlyKind(query) && !M.special(query) ? { missing: true, kind: 'youtube', query } : await resolve(ctx, g, query);
+    return start(ctx, who, r, { query, next, kind });
   }, 'everyone', { required: ['query'] }),
+  act('radio', 'Play a radio station in the voice room by name, country, kind of music or language. Without a station: a popular one', { station: str(100), next: { type: 'boolean' } }, async ({ station = '', next }, who, ctx) => {
+    const room = roomFor(ctx, who, { start: true });
+    if (room.no) return room.no;
+    const id = /^rb:([0-9a-f-]{36})$/i.exec(station)?.[1];
+    const picked = id && await soon(S.stationById(id, radioApi()), 6000);
+    if (picked?.url) return start(ctx, who, { tracks: [picked], kind: 'radio', radio: true }, { next });
+    // "play celebration station" is a song when the library has it
+    const { library } = state(ctx), song = station && library.rows(who.guild.id).find(({ r }) => ['station', 'radio'].some((w) => norm(r.title) === norm(`${station} ${w}`)));
+    return start(ctx, who, song ? { tracks: [library.toTrack(song.r)], kind: 'library' } : await tune(ctx, id ? '' : station), { next });
+  }),
   act('search', 'List songs that can be played inside the bot for a search text', { query: str(200) }, async ({ query }, who, ctx) => {
     const l = await searchAll(ctx, who.guild.id, query);
     const text = l.map((t, i) => `\`${i + 1}.\` ${esc(label(t))} · ${SRC[t.source]}`).join('\n');
@@ -273,17 +355,18 @@ const actions = [
   act('shuffle', 'Mix the order of the queue', {}, control('shuffle', async (_a, _w, _c, { p }) => (p.queue.length > 1 ? (p.shuffle(), R('لخبطت القايمة 🔀', 'Shuffled 🔀')) : NO('القايمة قصيرة أوي.', 'The queue is too short.')), { need: false })),
   act('volume', 'Set the volume in percent (0-150), or change it by a number', { percent: int(0, 150), change: int(-150, 150) }, control('volume', async ({ percent, change }, _w, _c, { p }) => { const v = percent ?? (change === undefined ? null : p.volume + change); if (v === null) return R(`الصوت ${p.volume}%.`, `Volume is ${p.volume}%.`); p.setVolume(v); return R(`الصوت بقى ${p.volume}%.`, `Volume is now ${p.volume}%.`); }, { need: false })),
   act('seek', 'Jump to a time in the song, such as "1:30"', { time: { type: ['string', 'number'] } }, control('seek', async ({ time }, _w, _c, { p }) => { const s = parseTime(time); if (s === null) return NO('اكتب الوقت كده: 1:30', 'Write the time like 1:30', 'bad_args'); return (await p.seek(s)) ? R(`روحنا لـ ${fmtTime(s)}.`, `Jumped to ${fmtTime(s)}.`) : NO('مينفعش هنا.', 'Not possible here.'); }), 'everyone', { required: ['time'] }),
-  act('filter', `Sound effect on the music: ${Object.keys(FILTERS).join(', ')}`, { name: { type: 'string', enum: Object.keys(FILTERS) } }, control(null, async ({ name }, _w, _c, { p }) => { if (p.current?.quran) return NO('دي إذاعة قرآن، هنسيب الصوت زي ما هو.', 'This is a Quran station, the sound stays as it is.'); await p.setFilter(name); return R(`الصوت: ${FILTERS[name].ar}.`, `Sound: ${FILTERS[name].en}.`); }, { need: false }), 'everyone', { required: ['name'] }),
+  act('filter', `Sound effect on the music: ${Object.keys(FILTERS).join(', ')}`, { name: { type: 'string', enum: Object.keys(FILTERS) } }, control(null, async ({ name }, _w, _c, { p }) => { if (p.current?.quran) return NO('دي تلاوة قرآن، هنسيب الصوت زي ما هو.', 'This is a Quran recitation, the sound stays as it is.'); await p.setFilter(name); return R(`الصوت: ${FILTERS[name].ar}.`, `Sound: ${FILTERS[name].en}.`); }, { need: false }), 'everyone', { required: ['name'] }),
   act('remove', 'Remove a song from the queue by its number', { position: int(1, 500) }, control(null, async ({ position }, _w, _c, { p }) => { const t = p.remove(position); return t ? R(`شلت **${esc(label(t))}**.`, `Removed **${esc(label(t))}**.`) : NO('مفيش رقم كده.', 'No such number.'); }, { need: false }), 'everyone', { required: ['position'] }),
   act('move', 'Move a song in the queue', { from: int(1, 500), to: int(1, 500) }, control(null, async ({ from, to }, _w, _c, { p }) => { const t = p.move(from, to); return t ? R(`**${esc(label(t))}** بقت رقم ${Math.min(to, p.queue.length)}.`, `Moved **${esc(label(t))}**.`) : NO('مفيش رقم كده.', 'No such number.'); }, { need: false }), 'everyone', { required: ['from', 'to'] }),
   act('clear', 'Empty the queue; the current song goes on', {}, control(null, async (_a, _w, _c, { p }) => { const n = p.queue.length; p.queue = []; p.touch(); return R(`فضيت القايمة (${n}).`, `Queue cleared (${n}).`); }, { need: false }), 'mod'),
   act('stations', 'List the radio stations', {}, async (_, who) => {
-    if (who?.source === 'voice') { const n = STATIONS.map((s) => s.en); return R(`عندي ${n.length} محطات، والقايمة في /music stations.`, `There are ${n.length} stations, such as ${n.slice(1, 3).join(', ')} and ${n[5]}. Say play and the name.`); }
+    if (who?.source === 'voice') { const n = STATIONS.map((s) => s.en); return R(`عندي ${n.length} محطات، والقايمة في /music stations.`, `There are ${n.length} stations, such as ${n.slice(0, 2).join(', ')} and ${n[4]}. Say play and the name.`); }
     const x = S.stationList().map((s) => `📻 ${s.title} · \`${s.stationId}\``).join('\n'); return R(`${x}\nوأي محطة تانية: \`/play راديو <الاسم>\``, x); }),
   act('always', 'Keep a radio station playing 24/7 in the current voice room, or switch that off (station "off")', { station: str(100) }, async ({ station }, who, ctx) => {
     const p = playerOf(ctx, who.guild.id);
     if (/^(off|لا|اقفل|وقف)$/i.test(station.trim())) { await p.setAlways(null); return R('قفلت وضع 24/7. اللي شغال هيكمل عادي.', '24/7 is off. The current music goes on.'); }
-    const t = S.findStation(station, { exact: false }) ?? (await soon(S.radioSearch(station, { ...deps.api, open: deps.open }), 8000))[0];
+    const found = await tune(ctx, station), t = found.tracks?.[0];
+    if (found.kind === 'quran') return start(ctx, who, found);
     if (!t) return NO('مش لاقي المحطة دي. شوف `/music stations`.', 'I cannot find that station.', 'missing');
     const r = roomFor(ctx, who, { start: true }); if (r.no) return r.no;
     try { await p.join(r.room); } catch { return NO('مقدرتش أدخل الروم.', 'I could not join the channel.', 'busy'); }
@@ -425,8 +508,22 @@ function commands(c) {
   sub(rq, 'list', 'الطلبات والتصويت · List and vote');
   sub(rq, 'done', 'شيل طلب · Remove a request', (s) => s.addIntegerOption(so('id', 'رقم الطلب · number')));
 
+  const rad = new SlashCommandBuilder().setName(c.radio_name).setDescription('شغل أي محطة راديو · Play any radio station')
+    .addStringOption(so('station', 'اسم أو بلد أو نوع أو لغة · name, country, genre or language', true, (o) => o.setMaxLength(100).setAutocomplete(true)));
   const opts = (i, ...n) => Object.fromEntries(n.map((x) => [x, i.options.getString(x) ?? null]));
   return [
+    {
+      data: rad, level: 'everyone',
+      run: (i, ctx) => flow(i, ctx, 'radio', { station: i.options.getString('station') }),
+      async autocomplete(i, ctx) {
+        const q = String(i.options.getFocused() ?? '').trim().slice(0, 100), want = norm(q);
+        const own = STATIONS.filter((s) => !want || [s.id, s.name, s.en, ...s.alias].some((x) => norm(x).includes(want) || coverage(want, x) >= 0.85)).map((s) => ({ name: `${s.name} · ${s.en}`, value: s.id }));
+        const far = want.length > 1 && !S.QURAN.test(q) ? await soon(S.suggest(q, deps.api), deps.timing.suggestMs ?? 1500) : [];
+        const seen = new Set();
+        const list = [...own, ...far.map((s) => ({ name: `${s.name.slice(0, 90)}${s.country ? ` · ${s.country}` : ''}`, value: `rb:${s.id}` }))].filter((x) => !seen.has(x.name) && seen.add(x.name));
+        await i.respond((list.length || !q ? list : [{ name: q, value: q }]).slice(0, 25).map((x) => ({ ...x, name: x.name.slice(0, 100) }))).catch(() => {});
+      },
+    },
     {
       data: play, level: 'everyone',
       run: (i, ctx) => flow(i, ctx, 'play', { query: i.options.getString('song'), next: i.options.getBoolean('next') }),
@@ -458,7 +555,7 @@ function commands(c) {
   ];
 }
 const DEFAULTS = {
-  command_name: 'play', control_name: 'music',      // change these while another music bot is in the server
+  command_name: 'play', control_name: 'music', radio_name: 'radio',      // change these while another music bot is in the server
   library_dir: null, max_file_mb: 200, max_library_mb: 20_000, upload_level: 'mod', skip_share: 0.5, idle_minutes: 5, leave_minutes: 10, resume_after_restart: false, audius: true, archive: true, scan_minutes: 10,
 };
 const NAME = /^[\p{Ll}\p{Lo}\p{N}_-]{1,32}$/u;
@@ -470,7 +567,7 @@ const mod = {
   async init(ctx) {
     ctx.db.migrate('music', MIGRATIONS);
     const c = ctx.config;
-    for (const k of ['command_name', 'control_name']) if (!NAME.test(c[k])) throw new Error(`music.${k} is not a valid command name`);
+    for (const k of ['command_name', 'control_name', 'radio_name']) if (!NAME.test(c[k])) throw new Error(`music.${k} is not a valid command name`);
     mod.commands = commands(c);
     const dir = path.resolve(ctx.appConfig.data_dir, c.library_dir ?? 'library');
     const s = { players: new Map(), web: new Set(), pending: new Map(), panels: new Map(), offs: [], library: new Library({ db: ctx.db, dir, log: ctx.log, maxFileMb: c.max_file_mb, maxTotalMb: c.max_library_mb }) };
