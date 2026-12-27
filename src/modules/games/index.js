@@ -44,7 +44,9 @@ const ranks = (list) => list.map((r) => `${r.queueType.replace('RANKED_', '')}: 
 const game = (name, desc, props, required, run, opts) => action(`game.${name}`, desc, props, required, run, opts);
 
 const actions = [
-  game('trivia', 'سؤال معلومات', {}, [], async (_a, { member, guild, channel }, ctx) => {
+  game('trivia', 'سؤال معلومات', {}, [], async (_a, { member, guild, channel, source }, ctx) => {
+    // asked out loud in a call: the spoken game, not buttons nobody can press while playing
+    if (source === 'voice' && ctx.actions?.has('party.trivia')) return ctx.actions.invoke('party.trivia', {}, { member, guild, channel, source });
     if (!channel?.send) return no('اكتبها في قناة شات.', 'Use a text channel.');
     if (!playLimit(channel.id)) return slow();
     const [q, ...opts] = TRIVIA[randomInt(TRIVIA.length)];
