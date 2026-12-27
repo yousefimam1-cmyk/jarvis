@@ -452,6 +452,31 @@ async function fulfil(ctx, guildId, rows) {
   }
 }
 const uploadText = (out) => out.map((x) => (x.ok ? `✅ #${x.row.id} ${esc(label(x.row))}` : `${x.code === 'DUPLICATE' ? '♻️' : '❌'} ${esc(x.name)}: ${UPLOAD_ERR[x.code] ?? 'حصلت مشكلة'}`)).join('\n').slice(0, 1900);
+/** /library sync: a webhook in this text channel. Its address goes only to the owner, as a file for deploy/pc/jarvis_songs.py; Jarvis keeps just the id. */
+async function syncLink(i, ctx) {
+  const say = (content, files) => i.editReply({ content, ...(files && { files }), allowedMentions: { parse: [] } });
+  await i.deferReply({ flags: 64 });
+  if (!ctx.can(i.member, 'owner')) return say('Only the server owner can do this.');
+  const old = settings(ctx, i.guildId).song_hook;
+  setSetting(ctx, i.guildId, 'song_hook', null);
+  if (old) await i.guild.fetchWebhooks?.().then((all) => all.get(old.id)?.delete('new song link')).catch(() => {});   // the old address stops working
+  if (!i.options.getBoolean('on')) return say('Song sync is off. The old link no longer works.');
+  let hook; try { hook = await i.channel.createWebhook({ name: 'Jarvis songs', reason: `song sync for ${i.user.id}` }); } catch (e) {
+    ctx.log.warn(`song sync: ${e.message}`); return say('I need the **Manage Webhooks** permission in this channel. Give my role that permission, then run this again.'); }
+  setSetting(ctx, i.guildId, 'song_hook', { id: hook.id, by: i.user.id });
+  return say('Song sync is on. **Download this file and leave it in your Downloads folder**, then run `JARVIS_SONGS_ON.bat` on your PC. New songs will appear in this channel.\nKeep the file to yourself: whoever has it can post here.', [{ attachment: Buffer.from(`${hook.url}\n`), name: 'jarvis-songs-link.txt' }]);
+}
+/** A song from the owner's PC. The message text is the real file name: Discord changes names of attachments. */
+async function fromPc(ctx, msg) {
+  const h = settings(ctx, msg.guild.id).song_hook; if (!h || h.id !== msg.webhookId) return;
+  const a = [...msg.attachments.values()].filter((x) => isAudioName(x.name)), real = String(msg.content ?? '').trim();
+  if (!a.length) return;
+  const files = a.map((x) => ({ name: a.length === 1 && isAudioName(real) ? real.slice(0, 200) : x.name, url: x.url, size: x.size }));
+  const out = await importFiles(ctx, { guild: msg.guild, member: { id: h.by }, files });
+  ctx.log.info(`songs from the PC: ${out.filter((x) => x.ok).length} added, ${out.filter((x) => x.code === 'DUPLICATE').length} already there, ${out.filter((x) => !x.ok && x.code !== 'DUPLICATE').length} failed`);
+  if (out.every((x) => x.ok || x.code === 'DUPLICATE')) await msg.react(out.some((x) => x.ok) ? '✅' : '♻️').catch(() => {});
+  else await msg.reply({ content: uploadText(out), allowedMentions: { parse: [], repliedUser: false } }).catch(() => {});
+}
 async function scan(ctx, guildIds) {
   const s = state(ctx);
   s.scanning ??= s.library.scan(guildIds, { settleMs: deps.timing.settleMs ?? 5000 }).finally(() => { s.scanning = null; });
@@ -502,6 +527,7 @@ function commands(c) {
   sub(li, 'edit', 'صلح الاسم أو المغني · Correct a song', (s) => s.addIntegerOption(so('id', 'رقم الأغنية · number')).addStringOption(so('title', 'الاسم · title', false)).addStringOption(so('artist', 'المغني · artist', false)).addStringOption(so('aliases', 'أسماء تانية للبحث · other names', false)));
   sub(li, 'delete', 'امسح أغنية · Delete a song', (s) => s.addIntegerOption(so('id', 'رقم الأغنية · number')));
   sub(li, 'scan', 'اقرا الملفات اللي اتحطت على السيرفر · Read copied files');
+  sub(li, 'sync', 'ابعت الأغاني الجديدة من الكمبيوتر لوحدها · Send new songs from your PC by themselves', (s) => s.addBooleanOption(so('on', 'شغل / اقفل · on / off')));
   sub(li, 'channel', 'خلي الروم الكتابي ده لرفع الأغاني · Upload channel', (s) => s.addBooleanOption(so('on', 'شغل / اقفل · on / off')));
   const rq = new SlashCommandBuilder().setName('request').setDescription('أغاني ناقصة من المكتبة · Missing songs');
   sub(rq, 'add', 'اطلب أغنية · Ask for a song', (s) => s.addStringOption(so('song', 'المغني والاسم · artist and title', true, (o) => o.setMaxLength(150))));
@@ -544,6 +570,7 @@ function commands(c) {
       data: li, level: 'everyone',
       async run(i, ctx) {
         const n = i.options.getSubcommand();
+        if (n === 'sync') return syncLink(i, ctx);
         if (n !== 'upload') return flow(i, ctx, `library_${n}`, { ...opts(i, 'query', 'title', 'artist', 'aliases'), page: i.options.getInteger('page'), id: i.options.getInteger('id'), on: i.options.getBoolean('on') }, { ephemeral: true });
         await i.deferReply({ flags: 64 });
         if (!ctx.can(i.member, ctx.config.upload_level)) return i.editReply({ content: 'الرفع للأدمن. اطلب الأغنية بـ `/request add`.' });
@@ -561,7 +588,7 @@ const DEFAULTS = {
 const NAME = /^[\p{Ll}\p{Lo}\p{N}_-]{1,32}$/u;
 
 const mod = {
-  name: 'music', intents: [I.Guilds, I.GuildVoiceStates, I.GuildMessages, I.MessageContent], permissions: [P.Connect, P.Speak, P.EmbedLinks, P.AddReactions, P.ReadMessageHistory], env: ['JAMENDO_CLIENT_ID', 'YOUTUBE_API_KEY'],
+  name: 'music', intents: [I.Guilds, I.GuildVoiceStates, I.GuildMessages, I.MessageContent], permissions: [P.Connect, P.Speak, P.EmbedLinks, P.AddReactions, P.ReadMessageHistory, P.ManageWebhooks], env: ['JAMENDO_CLIENT_ID', 'YOUTUBE_API_KEY'],
   defaults: DEFAULTS, commands: commands(DEFAULTS), actions,
   status(ctx, i) { const s = state(ctx); return `${s.library.count(i?.guild?.id ?? '')} أغنية في المكتبة · Audius${ctx.env.JAMENDO_CLIENT_ID ? ' · Jamendo' : ' · Jamendo مقفول (ناقص JAMENDO_CLIENT_ID)'}`; },
   async init(ctx) {
@@ -620,6 +647,7 @@ const mod = {
     },
     voiceStateUpdate(ctx, old, now) { if (old?.channelId !== now?.channelId) crowd(ctx, (now ?? old).guild.id); },
     async messageCreate(ctx, msg) {
+      if (msg.guild && msg.webhookId && msg.attachments?.size) return fromPc(ctx, msg);
       if (!msg.guild || !msg.member || msg.author?.bot || !msg.attachments?.size) return;
       if (settings(ctx, msg.guild.id).upload_channel !== msg.channelId || !ctx.can(msg.member, ctx.config.upload_level)) return;
       const files = [...msg.attachments.values()].filter((a) => isAudioName(a.name)).map((a) => ({ name: a.name, url: a.url, size: a.size }));

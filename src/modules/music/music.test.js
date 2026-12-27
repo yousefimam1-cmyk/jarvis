@@ -157,6 +157,18 @@ test('upload by command and by channel', async () => {
   await b.stop();
 });
 
+test('songs from the PC: only the owner gets the link, only that webhook is believed, the text is the file name', async () => {
+  const u = 'https://cdn.discordapp.com/attachments/1/2/s.mp3', b = await setup({ files: { [u]: tone('pc.mp3', { sec: 1, hz: 555 }) } }); let made = 0; const gone = [];
+  b.channel.createWebhook = async () => { made++; return { id: `h${made}`, url: `https://discord.com/api/webhooks/${made}/secret` }; };
+  b.guild.fetchWebhooks = async () => new Map([['h1', { id: 'h1', delete: async () => gone.push('h1') }]]);
+  assert.match((await b.slash('library', { _sub: 'sync', on: true }, b.member)).text, /owner/); assert.equal(made, 0);
+  const i = await b.slash('library', { _sub: 'sync', on: true }); const last = i.replies.at(-1); assert.equal(String(last.files[0].attachment).trim(), 'https://discord.com/api/webhooks/1/secret'); assert.doesNotMatch(last.content, /secret/);
+  assert.ok(!JSON.stringify(b.ctx.db.kv('music').get(`settings:${b.guild.id}`)).includes('secret'));
+  const post = async (webhookId) => { const m = { guild: b.guild, webhookId, author: { bot: true }, channelId: b.channel.id, content: '101. جديدة.mp3', attachments: new Map([['1', { name: '101._.mp3', url: u, size: 5 }]]), did: [], async react(e) { m.did.push(e); }, async reply(x) { m.did.push(x.content); } }; await b.event('messageCreate', m); return m.did; };
+  assert.deepEqual(await post('other'), []); assert.deepEqual(await post('h1'), ['✅']); assert.deepEqual(await post('h1'), ['♻️']);
+  assert.match(libraryOf(b.ctx).get(1, b.guild.id).title, /جديدة/);
+  await b.slash('library', { _sub: 'sync', on: false }); assert.deepEqual(gone, ['h1']); assert.deepEqual(await post('h1'), []); await b.stop();
+});
 test('play: library first, queue, controls, card, votes', async () => {
   const b = await setup({ net: () => ({ data: [] , response: { docs: [] } }) }), g = b.guild.id;
   await lib(b, 'a1.mp3', { title: 'Kant changë', artist: 'Yeat' }); await lib(b, 'a2.mp3', { title: 'Poland', artist: 'Lil Yachty' });
