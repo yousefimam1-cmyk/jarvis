@@ -464,7 +464,7 @@ async function syncLink(i, ctx) {
   let hook; try { hook = await i.channel.createWebhook({ name: 'Jarvis songs', reason: `song sync for ${i.user.id}` }); } catch (e) {
     ctx.log.warn(`song sync: ${e.message}`); return say('I need the **Manage Webhooks** permission in this channel. Give my role that permission, then run this again.'); }
   setSetting(ctx, i.guildId, 'song_hook', { id: hook.id, by: i.user.id });
-  return say('Song sync is on. **Download this file and leave it in your Downloads folder**, then run `JARVIS_SONGS_ON.bat` on your PC. New songs will appear in this channel.\nKeep the file to yourself: whoever has it can post here.', [{ attachment: Buffer.from(`${hook.url}\n`), name: 'jarvis-songs-link.txt' }]);
+  return say('Song sync is on. **Download this file and leave it in your Downloads folder**, then run `JARVIS_SONGS_START.bat` on your PC. New songs will appear in this channel.\nKeep the file to yourself: whoever has it can post here.', [{ attachment: Buffer.from(`${hook.url}\n`), name: 'jarvis-songs-link.txt' }]);
 }
 /** A song from the owner's PC. The message text is the real file name: Discord changes names of attachments. */
 async function fromPc(ctx, msg) {
