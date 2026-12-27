@@ -15,8 +15,8 @@ import { stripWake, similar } from '../assistant/text.js';
 const S = new WeakMap();
 const LINES = JSON.parse(fs.readFileSync(new URL('./lines/slade.json', import.meta.url), 'utf8')).lines;
 const strings = {
-  ar: { join_first: 'ادخل روم صوت الأول.', listening: 'أنا سامع اللي وافق بس. قول "Jarvis" وبعدين الأمر. صوتي معمول بالكمبيوتر.', listen_off: 'بطلت أسمع.', no_worker: 'السمع مش متسطب على السيرفر: {why}', no_sign: 'مقدرش أكتب [LISTEN] في اسمي، فمش هسمع. محتاج صلاحية Change Nickname.', busy: 'أنا في روم تانية دلوقتي.', said: 'اتقالت.', no_tts: 'صوتي مش متاح دلوقتي.', slow: 'واحدة واحدة، استنى شوية.', owner_voice: 'الصوت ده لصاحبه بس.', not_with_me: 'لازم تكون معايا في نفس الروم.', ra_channel: 'هقرا رسايل {c} للي يطلب بنفسه (/readaloud me).', ra_off: 'بطلت أقرا الشات.', ra_me_on: 'هقرا رسايلك وانت معايا في الروم.', ra_me_off: 'مش هقرا رسايلك.', says: '{who} بيقول: {text}', unclear: 'مسمعتش كويس، قولها تاني؟', empty: 'مفيش حاجة تتقري.', cloud: 'تنبيه: صوت الأوامر بيروح لـGroq يحوله لكلام.' },
-  en: { join_first: 'Join a voice room first.', listening: 'I am listening, only to those who said yes. Say "Jarvis" and then the command. My voice is computer-made.', listen_off: 'I stopped listening.', no_worker: 'Hearing is not installed on the server: {why}', no_sign: 'I cannot put [LISTEN] in my name, so I will not listen. I need Change Nickname.', busy: 'I am in another room.', said: 'Said.', no_tts: 'My voice is not available right now.', slow: 'One at a time, please.', owner_voice: 'That voice is for its owner only.', not_with_me: 'You must be in the same room as me.', ra_channel: 'I will read messages of {c} for people who ask for it (/readaloud me).', ra_off: 'I stopped reading the chat.', ra_me_on: 'I will read your messages while you are in the room with me.', ra_me_off: 'I will not read your messages.', says: '{who} says: {text}', unclear: 'I did not catch that. Once more?', empty: 'There is nothing to read.', cloud: 'Note: the sound of commands is sent to Groq to become text.' },
+  ar: { join_first: 'ادخل روم صوت الأول.', listening: 'أنا سامع اللي وافق بس. قول "Jarvis" وبعدين الأمر. صوتي معمول بالكمبيوتر.', listen_off: 'بطلت أسمع.', no_worker: 'السمع مش متسطب على السيرفر: {why}', no_sign: 'مقدرش أكتب [LISTEN] في اسمي، فمش هسمع. محتاج صلاحية Change Nickname.', busy: 'أنا في روم تانية دلوقتي.', said: 'اتقالت.', no_tts: 'صوتي مش متاح دلوقتي.', slow: 'واحدة واحدة، استنى شوية.', owner_voice: 'الصوت ده لصاحبه بس.', not_with_me: 'لازم تكون معايا في نفس الروم.', ra_channel: 'هقرا رسايل {c} للي يطلب بنفسه (/readaloud me).', ra_off: 'بطلت أقرا الشات.', ra_me_on: 'هقرا رسايلك وانت معايا في الروم.', ra_me_off: 'مش هقرا رسايلك.', says: '{who} بيقول: {text}', unclear: 'مسمعتش كويس، قولها تاني؟', deaf: 'سمعتك بتناديني، بس خدمة السمع مش بترد. جرب كمان شوية.', empty: 'مفيش حاجة تتقري.', cloud: 'تنبيه: صوت الأوامر بيروح لـGroq يحوله لكلام.' },
+  en: { join_first: 'Join a voice room first.', listening: 'I am listening, only to those who said yes. Say "Jarvis" and then the command. My voice is computer-made.', listen_off: 'I stopped listening.', no_worker: 'Hearing is not installed on the server: {why}', no_sign: 'I cannot put [LISTEN] in my name, so I will not listen. I need Change Nickname.', busy: 'I am in another room.', said: 'Said.', no_tts: 'My voice is not available right now.', slow: 'One at a time, please.', owner_voice: 'That voice is for its owner only.', not_with_me: 'You must be in the same room as me.', ra_channel: 'I will read messages of {c} for people who ask for it (/readaloud me).', ra_off: 'I stopped reading the chat.', ra_me_on: 'I will read your messages while you are in the room with me.', ra_me_off: 'I will not read your messages.', says: '{who} says: {text}', unclear: 'I did not catch that. Once more?', deaf: 'I heard my name, but my hearing service is not answering. Try again in a moment.', empty: 'There is nothing to read.', cloud: 'Note: the sound of commands is sent to Groq to become text.' },
 };
 /** Removes the (often misheard) name from the start of a sentence: "جافيز انقل ..." -> "انقل ..." */
 export function dropName(text) {
@@ -50,7 +50,7 @@ function speak(ctx, guildId, text, opts = {}) { // one sentence at a time per se
     if (opts.t?.end) ctx.log.info(speedLine(opts.t, Date.now() - asked));
     const h = ctx.voice.play(guildId, r.stream ?? Readable.from(chunks(r.pcm), { objectMode: false }), { kind: 'tts', type: 'raw', volume: ctx.config.volume });
     st.now.set(guildId, h);
-    await new Promise((done) => { const t = setTimeout(done, r.stream ? 60_000 : r.pcm.length / 192 + 5000); t.unref?.(); h.on('end', () => { clearTimeout(t); done(); }); });
+    await new Promise((done) => { const t = setTimeout(() => { h.stop(); done(); }, r.stream ? 60_000 : r.pcm.length / 192 + 5000); t.unref?.(); h.on('end', () => { clearTimeout(t); done(); }); });
     st.now.delete(guildId); return r.partial ? 'partial' : r.via;
   }).catch((e) => { ctx.log.warn(`voice: ${e.message}`); return false; }).finally(() => { q.n--; });
   q.p = job; return job;
@@ -74,8 +74,9 @@ const CHIME = (() => { const n = 9600; const b = Buffer.alloc(n * 4); for (let i
 /* ---------- listening ---------- */
 async function startListening(ctx, channel, textChannel, auto = false) {
   const st = S.get(ctx); const guildId = channel.guild.id;
-  if (st.rooms.has(guildId)) return null;
-  if (st.starting.has(guildId)) return st.starting.get(guildId);
+  const here = () => (st.rooms.get(guildId)?.channelId === channel.id ? null : ['busy']);
+  if (st.rooms.has(guildId)) return here();
+  if (st.starting.has(guildId)) return await st.starting.get(guildId) ?? here();
   const p = open(ctx, channel, textChannel, auto).finally(() => st.starting.delete(guildId));
   st.starting.set(guildId, p); return p;
 }
@@ -88,6 +89,7 @@ async function open(ctx, channel, textChannel, auto) {
   if (!f.stt && st.stt.cloud()) return ['no_worker', { why: `speech to text (${st.stt.cloud()})` }];
   try { await ctx.voice.join(channel, 'speech'); } catch (e) { return e.code === 'BUSY' ? ['busy'] : ['no_worker', { why: e.message }]; }
   try { await ctx.voice.sign(guildId, 'LISTEN', true); } catch { ctx.voice.leave(guildId, 'speech'); return ['no_sign']; }
+  if (!ctx.voice.current(guildId)) { await ctx.voice.sign(guildId, 'LISTEN', false).catch(() => {}); return ['no_worker', { why: 'removed from the room' }]; }   // kicked meanwhile
   const key = (u) => `${guildId}:${u}`; const c = ctx.config;
   const talk = { from: 0, last: 0 };
   const every = new Map(); // read for every packet, so not from the database
@@ -96,7 +98,7 @@ async function open(ctx, channel, textChannel, auto) {
   const L = createListener({
     keep, onMissed: (u, pcm) => void missed(ctx, guildId, u, pcm, called),
     gapMs: c.gap_ms, graceMs: c.grace_ms, maxMs: c.max_seconds * 1000, armedMs: c.armed_seconds * 1000,
-    feed: (u, pcm) => st.worker.feed(key(u), pcm), reset: (u) => st.worker.reset(key(u)),
+    feed: (u, pcm) => { revive(ctx, st); st.worker.feed(key(u), pcm); }, reset: (u) => st.worker.reset(key(u)),
     onWake: () => { ctx.log.info('wake word heard'); called(); },
     // talking turns the music down, for 6 seconds at most: music that leaks into a microphone must not hold it down
     onTalk: () => { const n = Date.now(); if (n - talk.last > 2500) talk.from = n; talk.last = n; if (ctx.config.duck_on_talk && n - talk.from < 6000) ctx.voice.duck?.(guildId, 1200); },
@@ -110,6 +112,12 @@ async function open(ctx, channel, textChannel, auto) {
   if (ask.length) await askConsent(ctx, textChannel ?? channel, ask).catch((e) => ctx.log.warn(`could not ask for consent: ${e.message}`));
   return null;
 }
+/** The small wake word engine does not come back by itself after a crash: without this Jarvis is deaf for the rest of the call. */
+function revive(ctx, st) {
+  if (!st.worker.lite || st.worker.running || Date.now() - (st.revived ?? 0) < 5000) return;
+  st.revived = Date.now(); ctx.log.warn('the wake word engine is not running, starting it again');
+  st.worker.start().catch((e) => ctx.log.warn(`wake word: ${e.message}`));
+}
 const askConsent = (ctx, channel, ids) => ctx.consent.ask(channel, ids, 'listen', S.get(ctx).stt.cloud() ? {} : { intro: `${ctx.both('cloud')}\n🎙️ Jarvis بيسمع الأوامر الصوتية للي يوافق بس. · Jarvis hears only people who say yes.` });
 async function stopListening(ctx, guildId, leave = true) {
   const st = S.get(ctx); const r = st.rooms.get(guildId); if (!r) return false;
@@ -117,6 +125,12 @@ async function stopListening(ctx, guildId, leave = true) {
   await ctx.voice.sign(guildId, 'LISTEN', false).catch(() => {});
   if (leave) ctx.voice.leave(guildId, 'speech');
   return true;
+}
+/** Speech to text failed: say so (at most every 15 s) instead of leaving the person without an answer. */
+async function deaf(ctx, guildId, room) {
+  const st = S.get(ctx); if (st.rooms.get(guildId) !== room || Date.now() - (room.deaf ?? 0) < 15_000) return;
+  room.deaf = Date.now(); const text = ctx.t('deaf', {}, 'en');
+  if (!await speak(ctx, guildId, text, { lang: 'en', profile: ctx.config.profile })) await writeReply(ctx, { guildId, channelId: room.channelId, text });
 }
 /** The wake word model heard no name in this sentence: look for it in the text. */
 async function missed(ctx, guildId, userId, pcm, called) {
@@ -135,7 +149,7 @@ async function command(ctx, guildId, userId, pcm, open = false, woke = true) {
   const st = S.get(ctx); const room = st.rooms.get(guildId);
   if (!room || !st.limit(userId)) return;
   const t0 = Date.now(); const t = { end: t0 - (ctx.config.gap_ms ?? 0), stt: 0 };
-  let text; try { text = dropName(await st.stt.run(pcm)); } catch { return; }
+  let text; try { text = dropName(await st.stt.run(pcm)); } catch { if (!open) await deaf(ctx, guildId, room); return; }
   t.stt = Date.now() - t0;
   if (!ctx.consent.has(userId, 'listen') || !st.rooms.has(guildId)) return;               // said no while we were working
   if (open && !text) return;                                         // no name was said: nothing to complain about
@@ -156,7 +170,7 @@ const commands = [
     async run(i, ctx) {
       const t = (k, v) => ctx.t(k, v, i.locale); const channel = i.member.voice?.channel; const st = S.get(ctx); const room = st.rooms.get(i.guildId);
       const all = i.options.getBoolean('always'); if (typeof all === 'boolean') { st.kv.set(`always:${i.user.id}`, all); room?.every.delete(i.user.id); }
-      if (!i.options.getBoolean('on')) { if (room && room.channelId !== channel?.id && !ctx.can(i.member, 'mod')) { await i.reply({ content: t('not_with_me'), flags: 64 }); return; } st.quiet.add(i.guildId); await stopListening(ctx, i.guildId); if (!ctx.voice.current(i.guildId)) st.quiet.delete(i.guildId); await i.reply({ content: t('listen_off'), flags: 64 }); return; }
+      if (!i.options.getBoolean('on')) { if (room && room.channelId !== channel?.id && !ctx.can(i.member, 'mod')) { await i.reply({ content: t('not_with_me'), flags: 64 }); return; } await i.deferReply({ flags: 64 }); st.quiet.add(i.guildId); await st.starting.get(i.guildId); await stopListening(ctx, i.guildId); if (!ctx.voice.current(i.guildId)) st.quiet.delete(i.guildId); await i.editReply({ content: t('listen_off') }); return; }   // changing the nickname can take longer than Discord waits
       if (!channel) { await i.reply({ content: t('join_first'), flags: 64 }); return; }
       st.quiet.delete(i.guildId); await i.deferReply(); const bad = await startListening(ctx, channel, i.channel);
       await i.editReply({ content: bad ? t(...bad) : t('listening'), allowedMentions: QUIET });
@@ -269,9 +283,9 @@ export default {
     st.localVoice = c.local_voice === false ? null : createLocalVoice({ log: ctx.log });
     st.cloudVoice = createCloudVoice({ config: c, env, log: ctx.log, kv, fetchFn: c.fetchFn ?? fetch });
     st.maker = createVoiceMaker({ config: c, env, worker: st.worker, log: ctx.log, kv, dataDir, lines: LINES, fetchFn: c.fetchFn ?? fetch, toPcm: c.toPcm });
-    ctx.bus.on('assistant:reply', (r) => { if (r.source === 'voice' && r.text && !ctx.voice.current(r.guildId)) { ctx.log.warn('left the room before answering, answer written'); return void writeReply(ctx, r); } if (!r.text || !(r.source === 'voice' || c.speak_text_replies) || !ctx.voice.current(r.guildId)) return; void speak(ctx, r.guildId, r.text, { lang: langOfText(r.text), profile: c.profile, cache: r.via === 'local', t: r.source === 'voice' ? r.t : null }).then((said) => { if (r.source === 'voice') {
+    ctx.bus.on('assistant:reply', (r) => { if (r.source === 'voice' && r.text && !ctx.voice.current(r.guildId)) { ctx.log.warn('left the room before answering, answer written'); return void writeReply(ctx, r); } if (!r.text || !(r.source === 'voice' || c.speak_text_replies) || !ctx.voice.current(r.guildId)) return; const cut = st.cut.get(r.guildId) ?? 0; void speak(ctx, r.guildId, r.text, { lang: langOfText(r.text), profile: c.profile, cache: r.via === 'local', t: r.source === 'voice' ? r.t : null }).then((said) => { if (r.source === 'voice') {
         ctx.log.info(`answer spoken: ${said || 'no'}`);
-        if (!said) void speak(ctx, r.guildId, 'I wrote the answer in the chat.', { lang: 'en', profile: c.profile });
+        if (!said && (st.cut.get(r.guildId) ?? 0) === cut) void speak(ctx, r.guildId, 'I wrote the answer in the chat.', { lang: 'en', profile: c.profile });
         // Jarvis asked something: the next sentence of that person is the answer, no name needed
         const room = st.rooms.get(r.guildId);
         if (said && r.userId && room && /[?\u061F]\s*$/.test(r.text)) { room.L.arm(r.userId, 12_000); ctx.log.info('asked something, listening for the answer'); }
