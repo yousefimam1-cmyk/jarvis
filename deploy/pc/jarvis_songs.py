@@ -1,9 +1,13 @@
 """Sends new songs from one folder on this PC to Jarvis. Nothing to install: plain Python 3.
 
+python jarvis_songs.py              runs here
+python jarvis_songs.py --background runs without a window until the PC restarts
+python jarvis_songs.py --stop       ends it
+
 The first run only remembers what is in the folder: those songs are already in his library.
 After that every new song is sent once. The secret link (from /library sync in Discord) stays on this PC.
 """
-import hashlib, json, os, re, socket, sys, time, urllib.error, urllib.request, uuid
+import hashlib, json, os, re, socket, subprocess, sys, time, urllib.error, urllib.request, uuid
 from pathlib import Path
 
 FOLDER = Path(os.environ.get('JARVIS_SONGS', Path.home() / 'Music' / "Slade's Picks"))
@@ -176,15 +180,58 @@ def main():
     except OSError:
         print('already running')
         return
+    (HOME / 'stop').unlink(missing_ok=True)
     link()
     state, before = load(), {}
-    while True:
+    while not (HOME / 'stop').exists():
         try:
             state, before = step(state, before)
         except Exception as e:                # never die quietly in the background
             log(f'error: {type(e).__name__}: {e}')
-        time.sleep(EVERY)
+        end = time.monotonic() + EVERY
+        while time.monotonic() < end and not (HOME / 'stop').exists():
+            time.sleep(min(1, EVERY))
+    (HOME / 'stop').unlink(missing_ok=True)
+    log('stopped')
+
+
+def running():
+    with socket.socket() as one:
+        try:
+            one.bind(('127.0.0.1', 47653))
+            return False
+        except OSError:
+            return True
+
+
+def background():
+    if running():
+        print('already running')
+    else:
+        quiet = Path(sys.executable).with_name('pythonw.exe')
+        flags = {'creationflags': subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == 'nt' else {'start_new_session': True}
+        subprocess.Popen([str(quiet if quiet.exists() else sys.executable), str(Path(__file__).resolve())], close_fds=True, cwd=str(Path.home()),
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **flags)
+        time.sleep(4)
+    ok = running()
+    try:
+        sys.stdout.reconfigure(errors='replace')
+        print('\n'.join((HOME / 'log.txt').read_text(encoding='utf-8').splitlines()[-6:]))
+    except (OSError, AttributeError):
+        pass
+    print('DONE Jarvis songs is on' if ok else 'FAILED it did not start')
+    return 0 if ok else 1
+
+
+def stop():
+    if running():
+        (HOME / 'stop').touch()
+        for _ in range(20):
+            time.sleep(1)
+            if not running():
+                break
+    print('FAILED it is still running' if running() else 'DONE Jarvis songs is off')
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    sys.exit(background() if '--background' in sys.argv else stop() if '--stop' in sys.argv else main())
