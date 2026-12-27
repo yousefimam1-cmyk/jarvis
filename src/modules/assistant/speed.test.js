@@ -29,3 +29,9 @@ test('a failing model goes to the next at once; when all fail the error comes at
 test('spoken answers: short, and in Latin letters', () => {
   const p = systemPrompt({ lang: 'en', name: 'x', now: 'now', spoken: true }); assert.match(p, /25 words/); assert.match(p, /Latin letters only/); assert.doesNotMatch(systemPrompt({ lang: 'en', name: 'x', now: 'now' }), /25 words/);
 });
+test('the slower request is dropped once the other has answered, and its model is not paused for it', async () => {
+  const kv = new Map(); const signals = []; const warned = []; let slow = true;
+  const llm = createLlm({ config: { order: ['claude_fast', 'claude'] }, env: { ANTHROPIC_API_KEY: 'a' }, log: { warn: (x) => warned.push(x) }, kv: { get: (k) => kv.get(k), set: (k, v) => kv.set(k, v) }, fetchFn: (_u, o) => { const m = JSON.parse(o.body).model; if (!m.includes('haiku') || !slow) return Promise.resolve(say(m)); signals.push(o.signal); return new Promise((_ok, no) => { o.signal.addEventListener('abort', () => no(o.signal.reason)); }); } });
+  assert.equal((await llm.chat({ messages: [], hedgeMs: 20 })).provider, 'claude'); await wait(10); assert.equal(signals[0].aborted, true); assert.deepEqual(warned, []);
+  slow = false; assert.equal((await llm.chat({ messages: [], hedgeMs: 500 })).provider, 'claude_fast');
+});

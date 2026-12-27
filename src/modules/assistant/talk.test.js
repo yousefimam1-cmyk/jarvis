@@ -106,3 +106,9 @@ test('an action that speaks for itself: Jarvis adds nothing', async () => {
   const bot = await make(tool('music__play', { query: 'x' }, 'A game, then.')); results['music.play'] = () => ({ ok: true, say_ar: '', say_en: '' });
   assert.equal((await bot.ask('let us have some fun with that tune')).text, ''); await bot.stop();
 });
+test('an unexpected error is not silence, unless nobody called him', async () => {
+  const bot = await make(null); bot.consent.set(bot.owner.id, 'listen', true); const got = []; bot.bus.on('assistant:reply', (r) => got.push(r));
+  const e = { guildId: bot.guild.id, userId: bot.owner.id, channelId: bot.room.id, text: 'pause' }; bot.ctx.actions.invoke = async () => { throw new Error('test'); };
+  bot.bus.emit('speech:command', { ...e, open: true }); await new Promise((r) => { setTimeout(r, 60); }); assert.equal(got.length, 0);
+  bot.bus.emit('speech:command', e); await new Promise((r) => { setTimeout(r, 60); }); assert.equal(got.length, 1); assert.equal(got[0].ok, false); assert.match(got[0].text, /once more\?$/); await bot.stop();
+});
