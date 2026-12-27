@@ -31,6 +31,8 @@ test('/teach: what the model wrote becomes a safe keyword; examples do not start
   const k = (s) => toKeyword(s.split(' ').map((x) => x.replace('_', '\u2581')));
   assert.equal(k('_A _JO FF I E CE'), '\u2581JO FF I E CE'); assert.equal(k('_HEY _GA R VI CE'), '\u2581GA R VI CE'); assert.equal(k('_SHA LL _LE VI ES'), '\u2581SHA LL \u2581LE VI ES');
   for (const x of ['_A', '_JO B', '_I _WANT _TO _PLAY _SOME _MUSIC', '_THIS _IS _A _DOG']) assert.equal(k(x), null, x); assert.equal(toKeyword(null), null);
+  assert.equal(toKeyword([' DA', 'UGHT', 'ER', 'VI', 'E']), '\u2581DA UGHT ER VI E', 'the engine writes a space where the word begins');
+  assert.equal(spell('JAW THIS', new Set(['\u2581JA', 'W', '\u2581THIS'])), '\u2581JA W \u2581THIS');
   const { createListener } = await import('./listener.js'); const got = [], cmd = []; const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const L = createListener({ gapMs: 30, graceMs: 30, feed() {}, reset() {}, onCommand: () => cmd.push(1), decoder: () => ({ decode: () => Buffer.alloc(3840), close() {} }) });
   const say = (n) => { for (let i = 0; i < n; i++) L.packet('u', Buffer.alloc(3)); };

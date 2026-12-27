@@ -16,10 +16,12 @@ export const KEYWORDS = [['JARVIS', '▁JA R VI S'], ['JAFFEES', '▁JA FF E ES'
 // How the model writes the name when it is said the Egyptian way, with a hard G, or with another accent. Found by letting
 // it write down such speech: these doubled the hits (43 -> 86 of 120) with no false alarm in 60 everyday sentences.
 export const HEARD_AS = ("JERVIS JEVIS JAVIS JARVES JARVEZ JARVICE JARFIS JARFEES JOFFIECE JAFFIECE JEFFIECE JOFFIS JOFFI'S JARPHYS JARPHY'S JALAPHYS JAVAVICE JAVABEES "
-  + "GARVIS GARVICE GALVIS GAVICE GALLAVICE GARFIS GARFIECE GOFFEES GUFFIECE GOPHE'S GOLAPHYS CHARVIS CHARFIECE CHARFY'S CHAFFIS SHALLAVICE SHAFIES SHARVIS JAFFACE JAPFACE JOBIECE CHARBES").split(' ');
+  + "GARVIS GARVICE GALVIS GAVICE GALLAVICE GARFIS GARFIECE GOFFEES GUFFIECE GOPHE'S GOLAPHYS CHARVIS CHARFIECE CHARFY'S CHAFFIS SHALLAVICE SHAFIES SHARVIS JAFFACE JAPFACE JOBIECE CHARBES").split(' ')
+  // said with a soft J and an open R the model writes everyday words. Waking too often is better here than missing the name.
+  .concat('YARD OF THIS', 'DART OF THIS', 'SORT OF THIS', 'OUT OF THIS', 'JAW THIS', 'DAUGHTERVIE', 'SORT OF US', 'OUT OF US', 'THOUGHT OF US', 'THAT OF US');
 /** A word in the pieces of the model, longest first; null when it has none for a letter. */
 export function spell(word, tokens) {
-  let s = '▁' + word; const out = [];
+  let s = '▁' + word.replaceAll(' ', '▁'); const out = [];
   while (s) { let n = s.length; while (n && !tokens.has(s.slice(0, n))) n--; if (!n) return null; out.push(s.slice(0, n)); s = s.slice(n); }
   return out.join(' ');
 }
@@ -33,7 +35,7 @@ export function allKeywords(dir) {
 const FILLER = /^\u2581(?:A|AN|AH|OH|I|HEY|YEAH|YES|THE|UM|UH|HI|OK|OKAY|SO|AND|YOU|KNOW|NOW)$/;
 /** Pieces the model wrote for "Jarvis" -> a keyword, or null when it is too short or too long to be safe. */
 export function toKeyword(pieces) {
-  const p = [...(pieces ?? [])]; while (p.length && FILLER.test(p[0]) && (p[1] ?? '').startsWith('\u2581')) p.shift();
+  const p = [...(pieces ?? [])].map((x) => x.replace(/^ /, '\u2581')); while (p.length && FILLER.test(p[0]) && (p[1] ?? '').startsWith('\u2581')) p.shift();
   const s = p.join(' '), letters = s.replace(/[^A-Z]/g, '').length, words = (s.match(/\u2581/g) ?? []).length;
   return p.length >= 2 && letters >= 5 && letters <= 14 && words >= 1 && words <= 3 ? s : null;
 }
