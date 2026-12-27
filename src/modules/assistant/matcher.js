@@ -179,7 +179,7 @@ function lexicon(s, ctx) {
   if (r.who) return askWho(r.who.r, r.who.s);
   if (r.where) return ask(`أنهي روم؟ مش لاقي "${r.where}".`, `Which room? I cannot find "${r.where}".`);
   if (r.unsure) { const w = LABEL.ar[r.unsure.split('.')[1]]; return { ...ask(`مش متأكد إني سمعت صح${w ? ` (${w}؟)` : ''}. قولها تاني بوضوح لو سمحت.`, 'I am not sure I heard that right. Please say it again clearly.'), unsure: r.unsure }; }
-  return r.hint ? { hint: r.hint } : { name: r.name, args: r.args, free: r.free };
+  return r.hint ? { hint: r.hint } : { name: r.name, args: r.args, free: r.free, weak: Boolean((r.loose && r.odd >= r.lits) || (!r.sure && !isLight(r.name))) };
 }
 /**
  * match(raw, {members:[{id,names}], channels:[{id,names}], speaker}) ->
@@ -209,11 +209,11 @@ function matchText(text, ctx) {
     const b = text.slice(j.index + j[0].length); if ((!VERB.test(b) && !startsOrder(b)) || tries++ > 3) continue;
     const a = text.slice(0, j.index).trim();
     const x = one(a, ctx); const y = one(b, ctx);
-    if (x?.name && y?.name) return { calls: [plain(x), plain(y)], text };
+    if (x?.name && y?.name) return { calls: [plain(x), plain(y)], text, ...((x.weak || y.weak) && { weak: true }) };
   }
   const r = one(text, ctx) ?? (ctx.spoken ? nearPhrase(text) : null);
   if (!r) return null;
-  return r.ask || r.hint ? { ...r, text } : { calls: [plain(r)], text };
+  return r.ask || r.hint ? { ...r, text } : { calls: [plain(r)], text, ...(r.weak && { weak: true }) };
 }
 const plain = ({ name, args }) => ({ name, args });
 export { num };

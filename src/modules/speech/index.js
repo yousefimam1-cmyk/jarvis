@@ -80,7 +80,7 @@ async function startListening(ctx, channel, textChannel) {
     onWake: () => { ctx.log.info('wake word heard'); ctx.voice.duck?.(guildId, 9000); hush(ctx, guildId); if (c.chime && ctx.voice.current(guildId)) ctx.voice.play(guildId, Readable.from([CHIME], { objectMode: false }), { kind: 'sfx', type: 'raw' }); },
     // talking turns the music down, for 6 seconds at most: music that leaks into a microphone must not hold it down
     onTalk: () => { const n = Date.now(); if (n - talk.last > 2500) talk.from = n; talk.last = n; if (ctx.config.duck_on_talk && n - talk.from < 6000) ctx.voice.duck?.(guildId, 1200); },
-    onCommand: (u, pcm) => void command(ctx, guildId, u, pcm),
+    onCommand: (u, pcm, o) => void command(ctx, guildId, u, pcm, o?.open),
   });
   const beat = setInterval(() => { const h = L.heard(); if (h.seconds) ctx.log.info(`last minute: ${h.seconds} s of sound, loudest ${h.peak}, music ${ctx.voice.current(guildId)?.playing ? 'on' : 'off'}`); }, 60_000); beat.unref?.();
   const seen = new Set();
@@ -98,20 +98,21 @@ async function stopListening(ctx, guildId, leave = true) {
   if (leave) ctx.voice.leave(guildId, 'speech');
   return true;
 }
-async function command(ctx, guildId, userId, pcm) {
+async function command(ctx, guildId, userId, pcm, open = false) {
   const st = S.get(ctx); const room = st.rooms.get(guildId);
   if (!room || !st.limit(userId)) return;
   const t0 = Date.now(); const t = { end: t0 - (ctx.config.gap_ms ?? 0), stt: 0 };
   let text; try { text = dropName(await st.stt.run(pcm)); } catch { return; }
   t.stt = Date.now() - t0;
   if (!ctx.consent.has(userId, 'listen') || !st.rooms.has(guildId)) return;               // said no while we were working
+  if (open && !text) return;                                         // no name was said: nothing to complain about
   if (!text) { // once: noise must not keep the door open
     room.again ??= new Map(); if (Date.now() - (room.again.get(userId) ?? 0) < 20_000) return;
     room.again.set(userId, Date.now()); ctx.log.info('only the name was heard, still listening'); room.L.arm(userId); return;
   }
   if (text === null) { void speak(ctx, guildId, ctx.t('unclear', {}, 'en'), { lang: 'en', profile: ctx.config.profile }); return; }
   ctx.log.info(`heard a command from ${userId} (${text.length} letters)`);
-  ctx.bus.emit('speech:command', { guildId, userId, channelId: room.channelId, text, t });
+  ctx.bus.emit('speech:command', { guildId, userId, channelId: room.channelId, text, t, ...(open && { open }) });
 }
 
 /* ---------- commands ---------- */
@@ -208,6 +209,7 @@ export default {
     tts: 'supertonic', voice: 'M1', speed: 0.95, steps: 8, effect: 'butler', volume: 1, cache_mb: 200, pronounce: {},
     profile: 'jarvis', elevenlabs: { enabled: true, monthly_chars: 1000, model: 'eleven_v4' },
     chime: true, speak_text_replies: false, gap_ms: 700, max_seconds: 12, armed_seconds: 15, grace_ms: 600,
+    follow_ms: 8000,      // after an answer the same person may go on without the name for this long; 0 = off
   },
   strings, commands, actions: [],
   events: {
@@ -237,6 +239,7 @@ export default {
         // Jarvis asked something: the next sentence of that person is the answer, no name needed
         const room = st.rooms.get(r.guildId);
         if (said && r.userId && room && /[?\u061F]\s*$/.test(r.text)) { room.L.arm(r.userId, 12_000); ctx.log.info('asked something, listening for the answer'); }
+        else if (said && r.userId && room && c.follow_ms > 0) room.L.arm(r.userId, r.via === 'local' ? Math.min(5000, c.follow_ms) : c.follow_ms, true);
       } if ((!said || said === 'partial') && st.worker.lite && r.source === 'voice') return writeReply(ctx, r); }); });
     ctx.bus.on('consent', ({ userId, kind, yes }) => { if (kind === 'listen' && !yes) for (const r of st.rooms.values()) r.L.drop(userId); });
     ctx.bus.on('voice:sign-lost', ({ guildId }) => void stopListening(ctx, guildId));

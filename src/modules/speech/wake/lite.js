@@ -120,7 +120,8 @@ export function useWakeLite(ctx, { dataDir, onWake, ...more }) {
     if (String(url).includes('/audio/transcriptions') && init?.body?.set) {
       if (language === 'auto') init.body.delete('language'); else init.body.set('language', language);
       hint ??= await sttPrompt(more.glossary);
-      init.body.set('prompt', hint);
+      const live = await import('../../assistant/autocorrect.js').then((m) => m.liveHint(), () => ''); // the words most likely right now
+      init.body.set('prompt', live || hint);
     }
     return send(url, init);
   };

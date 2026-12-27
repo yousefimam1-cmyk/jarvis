@@ -10,6 +10,7 @@ export function to16k(b) {
 const SEC = 32000;                                                     // bytes per second at 16 kHz
 
 /**
+ * arm(user, ms, open): the next sentence needs no name. open = it follows an answer and may be meant for somebody else, so onCommand gets {open: true}.
  * opts: gapMs (silence that ends a sentence), maxMs, armedMs (after "Jarvis?" alone), feed(user, pcm), reset(user), onWake(user), onCommand(user, pcm, {afterWake})
  */
 export function createListener({ gapMs = 700, maxMs = 12_000, armedMs = 7000, graceMs = 600, maxUsers = 12, feed, reset, onWake, onCommand, onTalk, decoder = createDecoder, now = Date.now }) {
@@ -50,8 +51,8 @@ export function createListener({ gapMs = 700, maxMs = 12_000, armedMs = 7000, gr
     clearTimeout(p.grace); p.grace = setTimeout(() => { if (p.waiting) finish(user, p); }, graceMs); p.grace.unref?.();
   }
   function finish(user, p) {
-    const all = Buffer.concat(p.parts); const at = p.wakeAt < 0 ? -1 : Math.max(0, p.wakeAt - p.base); const armed = p.armed > now();
-    p.parts = []; p.bytes = 0; p.base = 0; p.pad = 0; p.wakeAt = -1; p.waiting = false; p.armed = 0; clearTimeout(p.grace); reset?.(user);
+    const all = Buffer.concat(p.parts); const at = p.wakeAt < 0 ? -1 : Math.max(0, p.wakeAt - p.base); const armed = p.armed > now(); const open = armed && at < 0 && Boolean(p.open);
+    p.parts = []; p.bytes = 0; p.base = 0; p.pad = 0; p.wakeAt = -1; p.waiting = false; p.armed = 0; p.open = false; clearTimeout(p.grace); reset?.(user);
     if (p.teach) { if (all.length >= SEC * 0.25 && all.length <= SEC * 2.6) p.teach(all); return; } // /teach: these are examples of the name
     if (at < 0 && !armed) return;                                      // not for Jarvis: gone
     const tail = all.length - at;                                      // sound after the name was heard; the model hears it a little late
@@ -60,8 +61,8 @@ export function createListener({ gapMs = 700, maxMs = 12_000, armedMs = 7000, gr
       if (all.length < SEC * 1.7) { p.armed = now() + armedMs; return; }      // only "Jarvis?": the next sentence is the command
       onCommand(user, all, { afterWake: false }); return;              // "... ya Jarvis" at the end
     }
-    onCommand(user, after, { afterWake: at >= 0 });
+    onCommand(user, after, { afterWake: at >= 0, ...(open && { open }) });
   }
   function drop(user) { const p = people.get(user); if (!p) return; p.closed = true; clearTimeout(p.timer); clearTimeout(p.grace); p.parts = []; p.pend = []; people.delete(user); reset?.(user); try { p.dec.close(); } catch { /* already closed */ } }
-  return { teach: (user, fn) => { const p = get(user); if (p) p.teach = fn; return Boolean(p); }, heard: () => { const h = { seconds: Math.round(heard.bytes / SEC), peak: heard.peak }; heard = { bytes: 0, peak: 0 }; return h; }, packet, wake, drop, stop: () => { for (const u of [...people.keys()]) drop(u); }, arm: (user, ms = armedMs) => { const p = get(user); if (p) p.armed = now() + ms; }, size: () => people.size, held: () => [...people.values()].reduce((a, p) => a + p.bytes, 0) };
+  return { teach: (user, fn) => { const p = get(user); if (p) p.teach = fn; return Boolean(p); }, heard: () => { const h = { seconds: Math.round(heard.bytes / SEC), peak: heard.peak }; heard = { bytes: 0, peak: 0 }; return h; }, packet, wake, drop, stop: () => { for (const u of [...people.keys()]) drop(u); }, arm: (user, ms = armedMs, open = false) => { const p = get(user); if (p) { p.armed = now() + ms; p.open = open; } }, size: () => people.size, held: () => [...people.values()].reduce((a, p) => a + p.bytes, 0) };
 }
