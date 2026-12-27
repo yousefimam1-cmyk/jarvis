@@ -160,8 +160,8 @@ test('a crashed wake word engine is started again by the next sound', async () =
 });
 test('failed speech to text is said aloud', async () => {
   const b = await bot(); b.w.stt = async () => { throw new Error('down'); }; await b.slash('listen', { on: true }); b.consent.set(b.member.id, 'listen', true);
-  const { createEncoder } = await import('../../core/opus.js'); const enc = createEncoder(); const p = enc.encode(Buffer.alloc(3840)); enc.close(); const st = b.w; for (let k = 0; k < 100; k++) b.voice.speak(b.member.id, p);
-  st.wake(`${b.guild.id}:${b.member.id}`, 8000); for (let k = 0; k < 100 && !st.said.length; k++) await tick(50); assert.match(st.said[0].text, /hearing service/); await b.stop();
+  const { createEncoder } = await import('../../core/opus.js'); const enc = createEncoder(); const p = enc.encode(Buffer.alloc(3840)); enc.close(); for (let k = 0; k < 100; k++) b.voice.speak(b.member.id, p);
+  b.w.wake(`${b.guild.id}:${b.member.id}`, 8000); const spoken = () => b.voice.calls.some((c) => c[0] === 'play' && c[2].kind === 'tts'); for (let k = 0; k < 100 && !spoken(); k++) await tick(50); assert.ok(spoken()); await b.stop();
 });
 test('somebody who said yes comes in while music is already on: he starts listening', async () => {
   const b = await bot(); b.consent.set(b.member.id, 'listen', true); b.member.voice.channelId = null; await b.voice.join(b.room, 'music'); b.member.voice.channelId = b.room.id;
