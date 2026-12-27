@@ -19,6 +19,21 @@ export const HEARD_AS = ("JERVIS JEVIS JAVIS JARVES JARVEZ JARVICE JARFIS JARFEE
   + "GARVIS GARVICE GALVIS GAVICE GALLAVICE GARFIS GARFIECE GOFFEES GUFFIECE GOPHE'S GOLAPHYS CHARVIS CHARFIECE CHARFY'S CHAFFIS SHALLAVICE SHAFIES SHARVIS JAFFACE JAPFACE JOBIECE CHARBES").split(' ')
   // said with a soft J and an open R the model writes everyday words. Waking too often is better here than missing the name.
   .concat('YARD OF THIS', 'DART OF THIS', 'SORT OF THIS', 'OUT OF THIS', 'JAW THIS', 'DAUGHTERVIE', 'SORT OF US', 'OUT OF US', 'THOUGHT OF US', 'THAT OF US');
+// Every likely mix of the sounds in the name: how it starts (a soft J is heard as D, Y, TH, S or nothing), the open vowel, and how it ends.
+const mix = (...parts) => parts.reduce((all, p) => all.flatMap((x) => p.split(' ').map((y) => x + y.replaceAll('_', ' ').replace('-', ''))), ['']);
+export const SOUNDS_LIKE = [
+  ...mix('J D G CH SH Y TH S T H', 'AR OR ER A', 'VIS VES VICE VEES VOUS VAS VITH FIS FICE FEES FUS BIS BUS BITH'),
+  ...mix('AR OR', 'VIS VES VICE VOUS'),
+  ...mix('JAR YARD DART DARK SORT SHORT OUT THOUGHT THAT DOOR YOUR FOR FOUR START PART HEART HARD OUR JAW', '_OF_', 'THIS US HIS THESE'),
+  ...mix('JAR YOUR DOOR FOR OUR DAR JAW', '_', 'THIS VICE FACE FEES'),
+];
+// Too close to office, gave us, harvest, for this and the Arabic "ya b...": these woke him in everyday talk.
+const NEVER = /^(?:GAVES|ARVICE|HARVES|FORTHIS|SAVES|SAVAS|HAVAS|DAVES|YAVES|HAR[VB].*|FOR(?:FEES|FACE)|YOUR(?:FACE|FEES)|YABI.*|YORBI.*)$/;
+// Also heard in everyday talk, but they do catch the name: a smaller push and a stricter limit.
+const CAREFUL = new Set('HAFICE SORTOFHIS TORVICE SORVIS DAVIS YOURVICE YAVAS HERBIS GERVAS HERVICE OUROFUS YABUS HEARTOFHIS DARTOFUS OUTOFHIS YORFUS HEARTOFTHIS TORVIS HERVIS'.split(' '));
+/** Extra score and limit of one keyword; undefined means the general ones. */
+const strict = (name, phrase) => (name === 'ARVIS' ? [1.5, 0.25] : CAREFUL.has(name) ? [1.5, 0.15] : phrase ? [2, 0.15] : []);
+
 /** A word in the pieces of the model, longest first; null when it has none for a letter. */
 export function spell(word, tokens) {
   let s = '▁' + word.replaceAll(' ', '▁'); const out = [];
@@ -28,7 +43,11 @@ export function spell(word, tokens) {
 export function allKeywords(dir) {
   let tokens; try { tokens = new Set(fs.readFileSync(path.join(dir, 'tokens.txt'), 'utf8').split('\n').map((l) => l.split(' ')[0])); } catch { return KEYWORDS; }
   const have = new Set(KEYWORDS.map((k) => k[1])), out = [...KEYWORDS];
-  for (const w of HEARD_AS) { const p = spell(w, tokens); if (p && !have.has(p)) { have.add(p); out.push([w.replace(/[^A-Z]/g, ''), p]); } }
+  const real = HEARD_AS.length;
+  [...HEARD_AS, ...SOUNDS_LIKE].forEach((w, i) => {
+    const p = spell(w, tokens), name = w.replace(/[^A-Z]/g, ''); if (!p || have.has(p) || (i >= real && NEVER.test(name))) return;
+    have.add(p); out.push([name, p, ...strict(name, i < real && w.includes(' '))]);
+  });
   return out;
 }
 
@@ -56,7 +75,7 @@ export function createWakeLite({ dataDir, config, log, onWake, spawn = (data) =>
     const dir = find(dataDir);
     if (!dir) return Promise.reject(new Error('the wake word files are missing'));
     up = new Promise((resolve, reject) => {
-      let t; try { t = spawn({ dir, keywords: [...new Map([...(config.wake_keywords ?? allKeywords(dir)), ...learned.map((x) => [`MINE_${x.replace(/[^A-Z]/g, "")}`, x, 3, 0.06])].map((k) => [k[1], k])).values()], score: config.wake_score ?? 2.5, threshold: config.wake_threshold ?? 0.1 }); } catch (e) { gone(); reject(e); return; }
+      let t; try { t = spawn({ dir, keywords: [...new Map([...(config.wake_keywords ?? allKeywords(dir)), ...learned.map((x) => [`MINE_${x.replace(/[^A-Z]/g, "")}`, x, 3, 0.06])].map((k) => [k[1], k])).values()], score: config.wake_score ?? 3.5, threshold: config.wake_threshold ?? 0.03 }); } catch (e) { gone(); reject(e); return; }
       thread = t;
       t.on('message', (m) => {
         if (m.ev === 'ready') { t.unref?.(); api.running = true; api.features = { wake: true, stt: null, tts: null }; resolve(api.features); }
