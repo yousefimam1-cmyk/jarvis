@@ -101,8 +101,10 @@ export function createCloudVoice({ config, env, log, kv, fetchFn = fetch, toPcm 
     const stream = new Readable({ read() {}, destroy(e, cb) { stop.abort(); cb(e); } });
     const res = { stream, via: 'groq', partial: false };
     try {
-      await new Promise((ok, no) => {
+      await new Promise((yes, fail) => {
         let bytes = 0;
+        const late = setTimeout(() => { pausedUntil = now() + 60_000; fail(new Error('Groq voice is too slow')); }, config.cloud_voice_wait_ms ?? 6000);
+        const ok = () => { clearTimeout(late); yes(); }; const no = (e) => { clearTimeout(late); fail(e); };
         const push = (pcm) => { if (!pcm.length || stream.destroyed) return; stream.push(pcm); bytes += pcm.length; if (bytes >= AHEAD) ok(); };
         // the next piece is asked for as soon as the one before is complete, long before it has been played
         (async () => { for (const input of list) if (!stream.destroyed) await piece(input, push, stop.signal); })().then(
