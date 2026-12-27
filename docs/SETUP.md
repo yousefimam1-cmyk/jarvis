@@ -98,7 +98,7 @@ To switch it off: `sudo jarvisctl tunnel off`.
 
 ## Saying "Jarvis" out loud (lite, 1 GB)
 
-The server itself only listens for the word "Jarvis". Only after it hears it, that one command (8 seconds at most, that one person) is sent to Groq to be turned into text. Arabic and English both work.
+The server itself only listens for the word "Jarvis". Only after it hears it, that one command (8 seconds at most, that one person) is sent to Groq to be turned into text. For one minute after the name, that person can go on without it, and what they say is sent too (`"window_ms"` under `"speech"`, 0 = off). Arabic and English both work.
 
 1. Make a free key at [console.groq.com/keys](https://console.groq.com/keys). Never send it in a chat.
 2. Sign in to the server (B5), run `sudo jarvisctl key GROQ_API_KEY`, right-click to paste, press Enter (nothing appears). No other key is needed.

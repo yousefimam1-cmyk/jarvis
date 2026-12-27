@@ -112,3 +112,7 @@ test('an unexpected error is not silence, unless nobody called him', async () =>
   bot.bus.emit('speech:command', { ...e, open: true }); await new Promise((r) => { setTimeout(r, 60); }); assert.equal(got.length, 0);
   bot.bus.emit('speech:command', e); await new Promise((r) => { setTimeout(r, 60); }); assert.equal(got.length, 1); assert.equal(got[0].ok, false); assert.match(got[0].text, /once more\?$/); await bot.stop();
 });
+test('talk without the name does not use up the LLM allowance of sentences with it', async () => {
+  const bot = await make(say('SILENT')); for (let i = 0; i < 14; i++) await say2(bot, 'did you eat the last slice of pizza'); assert.equal(bot.asked.length, 7, 'and a part of the 10 a minute at the provider stays free');
+  await bot.ask('tell me about cats'); assert.equal(bot.asked.length, 8); await bot.stop();
+});

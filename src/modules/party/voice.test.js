@@ -12,10 +12,10 @@ import { TRIVIA } from './questions.js';
 
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const until = async (f) => { const t = Date.now(); while (!f()) { if (Date.now() - t > 8000) throw new Error(`waited too long: ${f}`); await wait(5); } };
-test('"Jarvis, play trivia" out loud, answers without the name, "Jarvis, stop", and deaf again afterwards', async () => {
+for (const window_ms of [0, 60_000]) test(`"Jarvis, play trivia" out loud, answers without the name, "Jarvis, stop", and deaf again afterwards (window ${window_ms})`, async () => {
   let next = ''; let heard = 0; let wake; const spoken = [];
   const w = { features: { wake: true, stt: 'x', tts: 'x' }, running: true, async start() { return w.features; }, feed() { return true; }, reset() {}, async stt() { heard++; return { text: next }; }, async tts(o) { spoken.push(o.text); return { data: Buffer.alloc(400), rate: 44100, ms: 1 }; }, stop() {} };
-  const b = await createTestBot({ modules: [assistant, games, mod, speech], config: { modules: { speech: { worker: ({ onWake }) => { wake = onWake; return w; }, toPcm: async (x) => x, effect: 'none', gap_ms: 30, grace_ms: 30, chime: false, follow_ms: 0 }, party: { pace: 0.12 }, assistant: { fetchFn: async () => { throw new Error('offline'); } } } } });
+  const b = await createTestBot({ modules: [assistant, games, mod, speech], config: { modules: { speech: { worker: ({ onWake }) => { wake = onWake; return w; }, toPcm: async (x) => x, effect: 'none', gap_ms: 30, grace_ms: 30, chime: false, window_ms }, party: { pace: 0.12 }, assistant: { fetchFn: async () => { throw new Error('offline'); } } } } });
   const play = b.voice.play.bind(b.voice); b.voice.play = (...a) => { const h = play(...a); setTimeout(() => h.finish(), 5); return h; };
   for (const m of [b.owner, b.member]) { m.voice.channelId = b.room.id; b.consent.set(m.id, 'listen', true); }
   const enc = createEncoder(); const packet = enc.encode(Buffer.alloc(3840)); enc.close();

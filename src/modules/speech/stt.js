@@ -20,17 +20,17 @@ export function createStt({ config, env, worker, log, kv, fetchFn = fetch }) {
     return fetchFn('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', redirect: 'error', headers: { authorization: `Bearer ${env.GROQ_API_KEY}` }, body: f, signal: AbortSignal.timeout(ms) });
   }
   /** The usual model, then once the other one: for a limit (429), a server error or no answer. */
-  async function groq(pcm) {
-    const free = [...new Set([config.groq_model, config.groq_backup_model ?? 'whisper-large-v3'])].filter((m) => Date.now() >= (paused.get(m) ?? 0));
+  async function groq(pcm, spare) {
+    const free = [...new Set([config.groq_model, ...(spare ? [] : [config.groq_backup_model ?? 'whisper-large-v3'])])].filter((m) => Date.now() >= (paused.get(m) ?? 0));
     let last = new Error('the free Groq limit is used up for now');
     for (const m of free) {
-      try { return await ask(pcm, m); } catch (e) { last = e; if (e.final) break; if (m !== free.at(-1)) log.warn(`speech to text: ${e.message}, trying the other model`); }
+      try { return await ask(pcm, m, spare); } catch (e) { last = e; if (e.final) break; if (m !== free.at(-1)) log.warn(`speech to text: ${e.message}, trying the other model`); }
     }
     throw last;
   }
-  async function ask(pcm, model) {
+  async function ask(pcm, model, spare) {
     const u = kv.get('groq_stt'); const used = u?.day === day() ? u.n : 0;
-    if (used >= config.groq_per_day) throw Object.assign(new Error('the free Groq limit is used up for now'), { final: true });
+    if (used >= config.groq_per_day * (spare ? 0.75 : 1)) throw Object.assign(new Error('the free Groq limit is used up for now'), { final: true });
     kv.set('groq_stt', { day: day(), n: used + 1 });
     const r = await send(pcm, model, 8000, { language: 'ar', prompt: 'جارفيس، انقل ميشو room 2. شغل music. وطي الصوت.' });
     if (r.status === 429) paused.set(model, Date.now() + (Number(r.headers.get('retry-after')) || 60) * 1000);
@@ -52,11 +52,12 @@ export function createStt({ config, env, worker, log, kv, fetchFn = fetch }) {
   }
   return {
     cloud, check,
-    async run(pcm) {
+    /** spare: said without the name. It leaves the other model and a quarter of the day to sentences with the name. */
+    async run(pcm, { spare = false } = {}) {
       const order = config.stt === 'groq' ? ['groq'] : config.stt_fallback === 'groq' ? ['local', 'groq'] : ['local'];
       let last;
       for (const o of order) {
-        try { if (o === 'local') return (await worker.stt(pcm)).text; if (cloud()) throw new Error(cloud()); return await groq(pcm); } catch (e) { last = e; log.warn(`speech to text (${o}): ${e.message}`); }
+        try { if (o === 'local') return (await worker.stt(pcm)).text; if (cloud()) throw new Error(cloud()); return await groq(pcm, spare); } catch (e) { last = e; log.warn(`speech to text (${o}): ${e.message}`); }
       }
       throw last;
     },

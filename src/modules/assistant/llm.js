@@ -22,23 +22,24 @@ export function createLlm({ config, env, log, kv, fetchFn = fetch, now = () => D
   };
   const ready = (order = config.order) => (order ?? []).filter((n) => !why(n));
   const day = () => new Date(now()).toISOString().slice(0, 10);
-  function budget(n, p) {
+  function budget(n, p, spare) {                                       // spare: said without his name. It leaves a part of every limit to requests with it.
+    const part = spare ? 0.7 : 1;
     if ((pausedUntil.get(n) ?? 0) > now()) return false;
-    const used = kv.get(`calls:${n}`); if (used?.day === day() && used.n >= p.perDay) return false;
+    const used = kv.get(`calls:${n}`); if (used?.day === day() && used.n >= p.perDay * part) return false;
     const m = (minute.get(n) ?? []).filter((t) => now() - t < 60_000); minute.set(n, m);
-    return m.length < p.perMinute;
+    return m.length < p.perMinute * part;
   }
   function count(n) { minute.get(n).push(now()); const u = kv.get(`calls:${n}`); kv.set(`calls:${n}`, { day: day(), n: (u?.day === day() ? u.n : 0) + 1 }); }
 
   /** -> {text, calls:[{name, args}], provider} ; throws code NO_LLM or LLM_FAILED. */
-  async function chat({ messages, tools, order, hedgeMs }) {
+  async function chat({ messages, tools, order, hedgeMs, spare = false }) {
     const list = ready(order);
     if (!list.length) throw Object.assign(new Error('no LLM is set up'), { code: 'NO_LLM' });
     let last = 'all free limits are used up for now';
     const stop = new AbortController();                                  // the slower of two requests is dropped when the other has answered
     const next = async () => { for (let n; !stop.signal.aborted && (n = list.shift());) {
       const p = conf(n);
-      if (!budget(n, p)) continue;
+      if (!budget(n, p, spare)) continue;
       count(n);
       try {
         const res = await fetchFn(p.url, {

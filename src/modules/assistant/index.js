@@ -115,7 +115,7 @@ const FOLLOW = /^(?:again|do (?:it|that) again|same again|once more|(?:the )?oth
  */
 export async function handle(ctx, req) {
   const st = S.get(ctx); const { member, guild, channel, interaction, source = 'text' } = req; const voice = source === 'voice';
-  let open = voice && req.open === true;                                      // said right after an answer, without the name: maybe not for Jarvis
+  let open = voice && req.open === true;                                      // said in the minute after the name, without the name: maybe not for Jarvis
   const raw = String(req.text ?? '').slice(0, 1000); const lang = voice ? 'en' : languageOf(raw, guild.id, member.id);
   const t = (k, v) => ctx.t(k, v, lang);
   const out = (text, extra) => ({ text: safe(text), lang, ok: true, via: 'local', actions: [], ...extra });
@@ -191,7 +191,7 @@ export async function handle(ctx, req) {
   }
 
   const hint = m?.hint && ctx.actions.has(m.hint) && ctx.can(member, ctx.actions.get(m.hint).level) ? ctx.actions.get(m.hint) : null;      // the wish is clear, a detail is missing
-  if (open && (!clever || !st.limit(member.id))) return first ? end(first.text, first.extra, first.acts, first.did) : quiet();
+  if (open && (!clever || !st.limit(`open:${member.id}`))) return first ? end(first.text, first.extra, first.acts, first.did) : quiet();
   if (!clever && hint) return end(t('need', { what: String(hint.description).slice(0, 100), cmd: hint.name.split('.')[0] }), { ok: false, via: 'ask' });
   if (!clever) return end(t('no_llm'), { ok: false, via: 'none' });
   if (!open && !st.limit(member.id)) return first ? end(first.text, first.extra, first.acts, first.did) : end(t('slow'), { ok: false, via: 'none' });
@@ -216,7 +216,7 @@ export async function handle(ctx, req) {
   // At most two rounds: the second only when a tool did not work, and then only with harmless ones
   for (let round = 0; round < 2; round++) {
     const tools = round ? offered.filter(harmless) : offered; let a;
-    try { a = await st.llm.chat({ messages, tools: toTools(tools), ...(voice ? { order: voiceOrder(ctx.config), hedgeMs: ctx.config.voice_hedge_ms } : {}) }); } catch (e) { ctx.log.warn(`LLM: ${e.message}`); if (open && !first) return quiet(); return end(lost || t('llm_down'), { ok: false, via: round || first ? 'llm' : 'none', actions: done }, done, did.join('; ')); }
+    try { a = await st.llm.chat({ messages, tools: toTools(tools), spare: open, ...(voice ? { order: voiceOrder(ctx.config), hedgeMs: ctx.config.voice_hedge_ms } : {}) }); } catch (e) { ctx.log.warn(`LLM: ${e.message}`); if (open && !first) return quiet(); return end(lost || t('llm_down'), { ok: false, via: round || first ? 'llm' : 'none', actions: done }, done, did.join('; ')); }
     if (open && !a.calls.length && /^\W*silent\W*$/i.test(a.text)) return quiet();
     if (!a.calls.length) return end(tidy(a.text), { via: 'llm', ok: !lost, actions: done }, done.length ? done : m?.unsure ? [m.unsure] : [], did.join('; '));
 

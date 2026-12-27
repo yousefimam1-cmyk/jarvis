@@ -99,7 +99,7 @@ test('listener: a name said right after a short pause is not cut; an answer need
   assert.equal(got.length, 1); assert.ok(resets.length >= 1);
   say(20); await wait(200); assert.equal(got.length, 1, 'no name: dropped');
   L.arm('u', 500); say(20); await wait(200); assert.equal(got.length, 2, 'armed: taken');
-  L.arm('u', 500, true); say(20); await wait(200); assert.equal(got.length, 3, 'after an answer: taken, without the name'); L.stop();
+  L.stop();
 });
 
 test('calledIn: finds his name anywhere in the text, in both alphabets, and not in other words', async () => {
