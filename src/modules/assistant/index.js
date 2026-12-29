@@ -102,6 +102,17 @@ async function wordsNow(ctx, guild, member, dir = directory(ctx, guild, member?.
 }
 const PRONOUN = /^(?:him|her|them|it|that|this|that one|this one|that song|it again|that again|the other one|the same one|دي|ده|هو|هي|هم)$/i;
 /** Without his name: clearly talk among friends. What stays open is decided by the LLM, which may keep silent. */
+const WANTS_MORE = /\b(?:explain|details?|story|joke|tell (?:me|us) (?:more|about)|how (?:do|does|did|to)|why|list|recipe|translate|difference)\b|اشرح|احك|بالتفصيل|نكت[هة]|ازاي|ليه|ترجم/i;
+/** What he says aloud stays short, whatever the LLM wrote: whole sentences up to about 12 words (about 45 when more was asked for). A question at the end is kept only when nothing else was said. */
+export function brief(text, more = false) {
+  const all = String(text ?? '').trim().match(/[^.!?\u061F]+(?:[.!?\u061F]+(?=\s|$)|[.!?\u061F]+(?=\S)[^\s]*|$)/g)?.map((x) => x.trim()).filter(Boolean) ?? [];
+  while (all.length > 1 && all[0].length < 40 && /^(?:good (?:evening|morning|afternoon|day)|hello|hi|hey|ah|certainly|of course|very well|sure|right away|indeed|with pleasure|gladly)\b/i.test(all[0]) && !/[?\u061F]$/.test(all[1])) all.shift();   // the greeting is not the answer
+  const max = more ? 280 : 90; let out = '';
+  for (const s of all) { if (out && ((out.length + s.length + 1 > max && out.length > 25) || (!more && /[?\u061F]$/.test(s)))) break; out += (out ? ' ' : '') + s; }
+  if (out.length <= max * 1.7) return out;
+  const cut = out.slice(0, Math.round(max * 1.4)); const at = Math.max(cut.lastIndexOf(','), cut.lastIndexOf('،'), cut.lastIndexOf(';'), cut.lastIndexOf(' - '));
+  return `${cut.slice(0, at > max * 0.5 ? at : cut.lastIndexOf(' ')).trim()}.`;
+}
 function notForMe(s, dir, me) {
   const w = s.split(' '); if (w.length > 22 || YESNO.test(s)) return true;
   if (w.length === 1) return !/^(?:thanks|louder|quieter|skip|next|pause|stop|resume|again|شكرا|وقف|سكيب)$/.test(s);
@@ -190,6 +201,8 @@ export async function handle(ctx, req) {
     }
   }
 
+  // The minute after his name is for quick orders ("skip", "louder", "another one"). To chat with him, say his name.
+  if (open && !first && !follow) return quiet();
   const hint = m?.hint && ctx.actions.has(m.hint) && ctx.can(member, ctx.actions.get(m.hint).level) ? ctx.actions.get(m.hint) : null;      // the wish is clear, a detail is missing
   if (open && (!clever || !st.limit(`open:${member.id}`))) return first ? end(first.text, first.extra, first.acts, first.did) : quiet();
   if (!clever && hint) return end(t('need', { what: String(hint.description).slice(0, 100), cmd: hint.name.split('.')[0] }), { ok: false, via: 'ask' });
@@ -218,7 +231,7 @@ export async function handle(ctx, req) {
     const tools = round ? offered.filter(harmless) : offered; let a;
     try { a = await st.llm.chat({ messages, tools: toTools(tools), spare: open, ...(voice ? { order: voiceOrder(ctx.config), hedgeMs: ctx.config.voice_hedge_ms } : {}) }); } catch (e) { ctx.log.warn(`LLM: ${e.message}`); if (open && !first) return quiet(); return end(lost || t('llm_down'), { ok: false, via: round || first ? 'llm' : 'none', actions: done }, done, did.join('; ')); }
     if (open && !a.calls.length && /^\W*silent\W*$/i.test(a.text)) return quiet();
-    if (!a.calls.length) return end(tidy(a.text), { via: 'llm', ok: !lost, actions: done }, done.length ? done : m?.unsure ? [m.unsure] : [], did.join('; '));
+    if (!a.calls.length) return end(voice ? brief(tidy(a.text), WANTS_MORE.test(raw)) : tidy(a.text), { via: 'llm', ok: !lost, actions: done }, done.length ? done : m?.unsure ? [m.unsure] : [], did.join('; '));
 
     const said = []; const results = []; let bad = false;
     for (const c of a.calls) {
@@ -341,7 +354,7 @@ export default {
       const guild = ctx.client.guilds.cache.get(e.guildId); const member = guild?.members.cache.get(e.userId) ?? await guild?.members.fetch(e.userId).catch(() => null); const channel = guild?.channels.cache.get(e.channelId);
       if (!member || !channel || !ctx.consent.has(e.userId, 'listen')) return;
       const t0 = Date.now(); if (!e.open && ctx.can(member, 'owner')) ctx.log.info(`owner said: ${String(e.text).slice(0, 120)}`);
-      try { const r = await handle(ctx, { text: e.text, member, guild, channel, source: 'voice', open: e.open === true }); if (r.via === 'silent') { ctx.log.info('that was not for me'); return; } ctx.log.info(`voice answer ready in ${Date.now() - t0} ms via ${r.via}, ${String(r.text ?? '').length} letters`); ctx.bus.emit('assistant:reply', { guildId: guild.id, userId: member.id, channelId: channel.id, source: 'voice', ...r, t: { ...e.t, llm: Date.now() - t0 } }); } catch (x) {
+      try { const r = await handle(ctx, { text: e.text, member, guild, channel, source: 'voice', open: e.open === true }); if (r.via === 'silent') { ctx.log.info('that was not for me'); return; } ctx.log.info(`voice answer ready in ${Date.now() - t0} ms via ${r.via}, ${String(r.text ?? '').length} letters`); ctx.bus.emit('assistant:reply', { guildId: guild.id, userId: member.id, channelId: channel.id, source: 'voice', ...r, mayAsk: !e.open && !e.reply, t: { ...e.t, llm: Date.now() - t0 } }); } catch (x) {
         ctx.log.error('spoken command:', x); if (e.open) return;                    // nobody called him: no apology either
         ctx.bus.emit('assistant:reply', { guildId: guild.id, userId: member.id, channelId: channel.id, source: 'voice', text: ctx.t('broke', {}, 'en'), lang: 'en', ok: false, via: 'none', actions: [], t: { ...e.t, llm: Date.now() - t0 } });
       }

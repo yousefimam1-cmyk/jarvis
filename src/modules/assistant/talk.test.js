@@ -77,13 +77,13 @@ const say2 = (bot, text, member = bot.owner) => handle(bot.ctx, { text, member, 
 test('without the name: talk among friends gets no answer and is not remembered', async () => {
   const bot = await make(say('SILENT')); await bot.ask('pause');
   for (const s of ['yes', 'Mesho come here', 'bro']) { const r = await say2(bot, s); assert.equal(r.via, 'silent', s); } assert.equal(bot.asked.length, 0);
-  const r = await say2(bot, 'did you eat the last slice of pizza'); assert.equal(r.via, 'silent'); assert.equal(r.text, ''); assert.equal(bot.asked.length, 1);
-  assert.match(bot.asked[0].messages[0].content, /SILENT/); await bot.ask('tell me about cats'); assert.ok(!JSON.stringify(bot.asked[1].messages).includes('pizza')); await bot.stop();
+  const r = await say2(bot, 'did you eat the last slice of pizza'); assert.equal(r.via, 'silent'); assert.equal(r.text, ''); assert.equal(bot.asked.length, 0, 'chat without his name does not even reach the LLM');
+  await bot.ask('tell me about cats'); assert.ok(!JSON.stringify(bot.asked[0].messages).includes('pizza')); await bot.stop();
 });
 test('without the name: a clear command and a real follow-up still work, nothing that touches a person does', async () => {
   const bot = await make(say('Forty two, naturally.')); await bot.ask('pause'); assert.equal((await say2(bot, 'skip this one')).via, 'local');
-  assert.match((await say2(bot, 'and how many is that in total')).text, /Forty two/); calls.length = 0;
-  await say2(bot, 'ban him from the server'); assert.equal(calls.length, 0); assert.ok(!names(bot.asked.at(-1)).includes('mod__ban')); await bot.stop();
+  assert.equal((await say2(bot, 'and how many is that in total')).via, 'silent'); assert.match((await say2(bot, 'another one')).text, /Forty two/); calls.length = 0;
+  assert.ok(!names(bot.asked.at(-1)).includes('mod__ban')); await say2(bot, 'ban him from the server'); assert.equal(calls.length, 0); await bot.stop();
 });
 test('without the name, but the name was said after all: a normal request', async () => {
   const bot = await make(say('Indeed.')); await say2(bot, 'Jarvis yes'); assert.doesNotMatch(bot.asked[0].messages[0].content, /SILENT/); await bot.stop();
@@ -113,6 +113,13 @@ test('an unexpected error is not silence, unless nobody called him', async () =>
   bot.bus.emit('speech:command', e); await new Promise((r) => { setTimeout(r, 60); }); assert.equal(got.length, 1); assert.equal(got[0].ok, false); assert.match(got[0].text, /once more\?$/); await bot.stop();
 });
 test('talk without the name does not use up the LLM allowance of sentences with it', async () => {
-  const bot = await make(say('SILENT')); for (let i = 0; i < 14; i++) await say2(bot, 'did you eat the last slice of pizza'); assert.equal(bot.asked.length, 7, 'and a part of the 10 a minute at the provider stays free');
-  await bot.ask('tell me about cats'); assert.equal(bot.asked.length, 8); await bot.stop();
+  const bot = await make(say('SILENT')); for (let i = 0; i < 14; i++) await say2(bot, 'did you eat the last slice of pizza'); assert.equal(bot.asked.length, 0);
+  await bot.ask('tell me about cats'); assert.equal(bot.asked.length, 1); await bot.stop();
+});
+
+test('brief: a short spoken answer, but never only the greeting', async () => {
+  const { brief } = await import('./index.js'); const long = 'Good evening, Slade. Jinx is the strongest champion right now because she scales well and wins late fights. She is fun too. Shall I put on some music?';
+  assert.equal(brief(long), 'Jinx is the strongest champion right now because she scales well and wins late fights.'); assert.ok(brief(long, true).length > 100);
+  assert.equal(brief('It is 3.5 degrees. Cold.'), 'It is 3.5 degrees. Cold.'); assert.equal(brief('Did you want Mesho\'s song?'), 'Did you want Mesho\'s song?'); assert.equal(brief('Playing it. Anything else?'), 'Playing it.'); assert.equal(brief(''), '');
+  assert.ok(brief('word '.repeat(90)).length < 140);
 });

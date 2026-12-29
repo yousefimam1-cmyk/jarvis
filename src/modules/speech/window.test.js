@@ -65,11 +65,12 @@ test('two people: only the one who said the name goes on without it, for a minut
   b.go(10_001); assert.equal(await b.say(A, 'next one'), null); assert.ok(await b.say(B, 'next one'));
   b.go(20_000); await b.say(B, 'Jarvis pause', true); b.go(59_000); assert.ok(await b.say(B, 'next one')); b.go(1001); assert.equal(await b.say(B, 'next one'), null); await b.stop();
 });
-test('his answer does not make the minute longer, but his question gives 12 seconds', async () => {
+test('his answer does not make the minute longer, but his question gives 8 seconds, once', async () => {
   const b = await room(); const A = b.owner; const reply = async (text) => { b.bus.emit('assistant:reply', { source: 'voice', via: 'llm', text, guildId: b.guild.id, userId: A.id, channelId: b.room.id }); await wait(40); };
   await b.say(A, 'Jarvis hello', true); b.go(59_000); await reply('Done.'); b.go(1001); assert.equal(await b.say(A, 'thanks a lot'), null);
-  await reply('Which one?'); b.go(11_000); const e = await b.say(A, 'the second one'); assert.ok(e); assert.ok(!e.open); assert.equal(await b.say(A, 'the third one'), null);
-  await reply('Which one?'); b.go(12_001); assert.equal(await b.say(A, 'the second one'), null); await b.stop();
+  await reply('Which one?'); b.go(7000); const e = await b.say(A, 'the second one'); assert.ok(e); assert.ok(!e.open); assert.equal(await b.say(A, 'the third one'), null);
+  await reply('Which one?'); b.go(8001); assert.equal(await b.say(A, 'the second one'), null);
+  b.bus.emit('assistant:reply', { source: 'voice', via: 'llm', text: 'And which album?', mayAsk: false, guildId: b.guild.id, userId: A.id, channelId: b.room.id }); await wait(40); assert.equal(await b.say(A, 'the second one'), null, 'the answer to a question starts no second round'); assert.equal(e.reply, true); await b.stop();
 });
 test('a false wake is ignored and opens nothing; in the minute it is an open sentence and does not restart it; a short one is trusted', async () => {
   const b = await room(); const A = b.owner;

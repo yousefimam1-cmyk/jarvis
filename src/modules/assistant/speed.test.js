@@ -27,7 +27,7 @@ test('a failing model goes to the next at once; when all fail the error comes at
   const y = rig(() => new Response('', { status: 500 })); const t = Date.now(); await assert.rejects(y.llm.chat({ messages: [], order, hedgeMs: 5000 }), { code: 'LLM_FAILED' }); assert.ok(Date.now() - t < 1000); assert.equal(y.asked.length, 3);
 });
 test('spoken answers: short, and in Latin letters', () => {
-  const p = systemPrompt({ lang: 'en', name: 'x', now: 'now', spoken: true }); assert.match(p, /25 words/); assert.match(p, /Latin letters only/); assert.doesNotMatch(systemPrompt({ lang: 'en', name: 'x', now: 'now' }), /25 words/);
+  const p = systemPrompt({ lang: 'en', name: 'x', now: 'now', spoken: true }); assert.match(p, /at most 12 words/); assert.match(p, /Latin letters only/); assert.doesNotMatch(systemPrompt({ lang: 'en', name: 'x', now: 'now' }), /at most 12 words/);
 });
 test('the slower request is dropped once the other has answered, and its model is not paused for it', async () => {
   const kv = new Map(); const signals = []; const warned = []; let slow = true;
